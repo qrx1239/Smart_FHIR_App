@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My patient record | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #f2f6f8; color: #172c37; font: 1rem/1.55 system-ui, sans-serif; }
@@ -22,6 +23,12 @@
     a:focus-visible { outline: 3px solid #005578; outline-offset: 4px; }
     .actions { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
     .actions a { display: inline-flex; align-items: center; min-height: 44px; }
+    button, textarea { font: inherit; }
+    button { min-height: 44px; padding-inline: .75rem; }
+    button:focus-visible, textarea:focus-visible { outline: 3px solid #005578; outline-offset: 4px; }
+    textarea { display: block; width: 100%; min-height: 6rem; }
+    #qr { width: fit-content; max-width: 100%; padding: .75rem; background: white; }
+    #qr img, #qr canvas { max-width: 100%; height: auto; }
     .error { color: #8a2424; }
   </style>
 </head>
@@ -61,6 +68,17 @@
           <div><dt>HDL</dt><dd id="hdl"></dd></div>
           <div><dt>LDL</dt><dd id="ldl"></dd></div>
         </dl>
+      </section>
+      <section class="card" id="share-section" aria-labelledby="share-heading" hidden>
+        <h2 id="share-heading">SMART Health Link</h2>
+        <p>Create a shareable link and QR code for your sandbox patient summary. The app uploads the encrypted summary to the public SMART Health Link demo server when you select Create health link.</p>
+        <button id="share" type="button">Create health link</button>
+        <p id="share-status" role="status"></p>
+        <div id="share-output" hidden>
+          <label for="share-link">Shareable link</label>
+          <textarea id="share-link" readonly></textarea>
+          <div id="qr" role="img" aria-label="QR code for the SMART Health Link" hidden></div>
+        </div>
       </section>
     </div>
     <p id="sign-out-options" hidden>
@@ -199,10 +217,11 @@
     }
 
     // Read and display the four results, or explain an empty or failed search below the identity.
-    async function loadResults(client) {
+    async function loadResults(client, patient) {
       try {
-        const observations = await searchObservations(client);
-        if (!observations.some(item => Object.values(codes).some(code => hasCode(item, code)))) {
+        const observations = (await searchObservations(client))
+          .filter(item => Object.values(codes).some(code => hasCode(item, code)));
+        if (!observations.length) {
           node("results-status").textContent = "This sandbox patient has no matching observations.";
         } else {
           node("results-status").hidden = true;
@@ -214,6 +233,7 @@
         const pressure = bloodPressure(observations);
         showResult("blood-pressure", pressure.text, pressure.dates);
         node("results").hidden = false;
+        setUpSharing({ patient, results: observations });
       } catch {
         node("results-status").hidden = true;
         node("results-error").textContent = "We couldn’t load your recent results. Try refreshing the page.";
@@ -237,14 +257,154 @@
 
       node("sign-out-options").hidden = false;
       node("session-status").textContent = "Loading patient identity…";
+      let patient;
       try {
-        showIdentity(await client.patient.read());
+        patient = await client.patient.read();
+        showIdentity(patient);
       } catch {
         node("session-status").hidden = true;
         node("session-error").textContent = "We couldn’t load your patient identity. Try refreshing the page.";
         return;
       }
-      await loadResults(client);
+      await loadResults(client, patient);
+    }
+
+    // Let the student create a fresh link for the loaded Patient and matching Observations.
+    function setUpSharing(data) {
+      node("share-section").hidden = false;
+      node("share").addEventListener("click", async () => {
+        node("share").disabled = true;
+        node("share-output").hidden = true;
+        try {
+          await createHealthLink(data);
+        } catch {
+          node("share-status").textContent = "We couldn’t create a health link. Please try again.";
+        } finally {
+          node("share").disabled = false;
+        }
+      });
+    }
+
+    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
+    // then put that short manifest URL in the link. Spec:
+    // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
+    async function createHealthLink(data) {
+      var status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+      var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      var bundle = ipsBundle(data);
+      var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      var key = base64url(keyBytes);
+      var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
+        .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+        .encrypt(keyBytes);
+
+      status.textContent = "Hosting the encrypted file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      var shl = await created.json();
+      var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+        method: "POST",
+        headers: {
+          "content-type": "application/fhir+json",
+          authorization: "Bearer " + shl.managementToken
+        },
+        body: token
+      });
+      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+
+      var payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: key,
+        label: "Patient and Observation Summary"
+      };
+      var shlink = "shlink:/" + base64url(JSON.stringify(payload));
+      var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+
+      var box = document.getElementById("share-link");
+      document.getElementById("share-output").hidden = false;
+      box.value = viewer;
+      try {
+        drawQr(viewer);
+        status.textContent = "Scan this code, or copy the link.";
+      } catch {
+        document.getElementById("qr").hidden = true;
+        status.textContent = "The QR code couldn’t load. You can copy the link.";
+      }
+    }
+
+    function drawQr(text) {
+      var holder = document.getElementById("qr");
+      holder.hidden = false;
+      holder.textContent = "";
+      new QRCode(holder, {
+        text: text,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
+      });
+    }
+
+    function ipsBundle(data) {
+      var patient = data.patient;
+      var patientEntry = entry(patient);
+      var entries = [patientEntry];
+      var results = data.results.map(resource => {
+        var copy = { ...resource };
+        if (copy.subject) copy.subject = { ...copy.subject, reference: patientEntry.fullUrl };
+        return entry(copy);
+      });
+      entries = entries.concat(results);
+
+      var composition = {
+        resourceType: "Composition",
+        status: "final",
+        type: loincConcept("60591-5", "Patient summary Document"),
+        subject: { reference: patientEntry.fullUrl },
+        date: new Date().toISOString(),
+        title: "Patient and Observation Summary",
+        author: [{ display: "SMART Patient App" }],
+        section: [
+          section("Results", "30954-2", results)
+        ]
+      };
+      entries.unshift(entry(composition));
+
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: entries
+      };
+    }
+
+    function entry(resource) {
+      return { fullUrl: "urn:uuid:" + crypto.randomUUID(), resource: resource };
+    }
+
+    function section(title, code, entries) {
+      var section = { title: title, code: loincConcept(code, title) };
+      if (entries.length) {
+        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      } else {
+        section.emptyReason = { text: "No information available" };
+      }
+      return section;
+    }
+
+    function loincConcept(code, display) {
+      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
+    }
+
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
 
     start();
