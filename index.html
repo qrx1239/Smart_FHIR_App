@@ -69,9 +69,39 @@
           <div><dt>LDL</dt><dd id="ldl"></dd></div>
         </dl>
       </section>
+      <section class="card" aria-labelledby="problems-heading">
+        <h2 id="problems-heading">Problems</h2>
+        <p id="problems-status" role="status">Loading problems…</p>
+        <ul id="problems" hidden></ul>
+      </section>
+
+      <section class="card" aria-labelledby="allergies-heading">
+        <h2 id="allergies-heading">Allergies</h2>
+        <p id="allergies-status" role="status">Loading allergies…</p>
+        <ul id="allergies" hidden></ul>
+      </section>
+
+      <section class="card" aria-labelledby="medications-heading">
+        <h2 id="medications-heading">Medications</h2>
+        <p id="medications-status" role="status">Loading medications…</p>
+        <ul id="medications" hidden></ul>
+      </section>
+
+      <section class="card" aria-labelledby="immunizations-heading">
+        <h2 id="immunizations-heading">Immunizations</h2>
+        <p id="immunizations-status" role="status">Loading immunizations…</p>
+        <ul id="immunizations" hidden></ul>
+      </section>
+
+      <section class="card" aria-labelledby="other-observations-heading">
+        <h2 id="other-observations-heading">Other observations</h2>
+        <p id="other-observations-status" role="status">Loading other observations…</p>
+        <ul id="other-observations" hidden></ul>
+      </section>
+
       <section class="card" id="share-section" aria-labelledby="share-heading" hidden>
         <h2 id="share-heading">SMART Health Link</h2>
-        <p>Create a shareable link and QR code for your sandbox patient summary. The app uploads the encrypted summary to the public SMART Health Link demo server when you select Create health link.</p>
+        <p>Create a shareable link and QR code for your patient identity and the observations that match the Recent results section. The app uploads the encrypted summary to the public SMART Health Link demo server when you select Create health link.</p>
         <button id="share" type="button">Create health link</button>
         <p id="share-status" role="status"></p>
         <div id="share-output" hidden>
@@ -266,7 +296,69 @@
         node("session-error").textContent = "We couldn’t load your patient identity. Try refreshing the page.";
         return;
       }
-      await loadResults(client, patient);
+      await Promise.all([
+        loadResults(client, patient),
+        loadSummarySection(client, "problems", "Condition"),
+        loadSummarySection(client, "allergies", "AllergyIntolerance"),
+        loadSummarySection(client, "medications", "MedicationRequest"),
+        loadSummarySection(client, "immunizations", "Immunization"),
+        loadSummarySection(client, "other-observations", "Observation")
+      ]);
+    }
+
+    // Read a FHIR code's text or display label for the student's summary list.
+    function summaryLabel(concept) {
+      const coding = concept?.coding?.find(item => item.display || item.code);
+      return concept?.text || coding?.display || coding?.code || missing;
+    }
+
+    // Read the medication name, vaccine, or clinical code and show the label and any observation value.
+    function summaryItem(resource) {
+      if (resource.resourceType === "MedicationRequest") {
+        return resource.medicationCodeableConcept
+          ? summaryLabel(resource.medicationCodeableConcept)
+          : resource.medicationReference?.display || "Medication";
+      }
+      if (resource.resourceType === "Immunization") return summaryLabel(resource.vaccineCode);
+      const label = summaryLabel(resource.code);
+      if (resource.resourceType === "Observation") {
+        const value = Number.isFinite(resource.valueQuantity?.value)
+          ? quantityText(resource.valueQuantity)
+          : resource.valueString;
+        return value ? label + " · " + value : label;
+      }
+      return label;
+    }
+
+    // Read a page of one resource type for the authorized patient. Show its list, an empty
+    // message, or an error independently so students can still see the other sections.
+    async function loadSummarySection(client, id, resourceType) {
+      const status = node(id + "-status");
+      try {
+        if (!client.patient.id) throw new Error("Missing patient context");
+        const query = new URLSearchParams({ patient: client.patient.id, _count: "20" });
+        const resources = await client.request(resourceType + "?" + query, { flat: true });
+        if (!Array.isArray(resources)) throw new Error("Unexpected search response");
+        const items = resources.filter(item => item?.resourceType === resourceType
+          && (resourceType !== "Observation" || !Object.values(codes).some(code => hasCode(item, code))));
+        if (!items.length) {
+          status.textContent = id === "other-observations"
+            ? "No other observations in the returned results."
+            : "None recorded";
+          return;
+        }
+        const list = node(id);
+        for (const item of items) {
+          const row = document.createElement("li");
+          row.textContent = summaryItem(item);
+          list.append(row);
+        }
+        list.hidden = false;
+        status.hidden = true;
+      } catch {
+        status.textContent = "We couldn’t load this section. Try refreshing the page.";
+        status.classList.add("error");
+      }
     }
 
     // Let the student create a fresh link for the loaded Patient and matching Observations.
