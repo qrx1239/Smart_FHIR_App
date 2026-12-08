@@ -71,3 +71,36 @@ test('information menus show imported vaccines, procedures, allergies, results a
   }
   assert.deepEqual(errors,[]);dom.window.close();
 });
+test('every patient condition table keeps its legend and add actions when collapsed',async()=>{
+  const {dom,w,errors}=await open();
+  const cards=()=>[...w.document.querySelectorAll('[id^="card-"]')];
+  const namedButton=(card,text)=>[...card.querySelectorAll('button')].find(b=>b.textContent.trim()===text);
+  for (const card of cards()) {
+    const heading=card.querySelector('.sechead');
+    if (heading.getAttribute('aria-expanded')==='true') {heading.click();await settle();}
+    assert.equal(card.querySelector('.sechead').getAttribute('aria-expanded'),'false');
+    assert.match(card.textContent,/Recorded condition/);assert.match(card.textContent,/Test result/);
+    assert(namedButton(card,'+ Add medication to table'));
+    assert(namedButton(card,'+ Add something we’re missing'));
+  }
+  const card=cards()[0];
+  namedButton(card,'+ Add medication to table').click();await settle();
+  const choice=[...card.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')?.includes('Example medicine A'));
+  assert(choice,'Medication history opens below a collapsed table');
+  choice.click();await settle();
+  assert.equal(card.querySelector('.sechead').getAttribute('aria-expanded'),'true');
+  assert.match(card.textContent,/Example medicine A/);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('clinician condition tables retain their footer after Collapse all',async()=>{
+  const {dom,w,errors}=await open({demo:true});
+  const collapse=[...w.document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Collapse all');
+  collapse.click();await settle();
+  for(const card of w.document.querySelectorAll('[id^="card-"]')) {
+    assert.equal(card.querySelector('.sechead').getAttribute('aria-expanded'),'false');
+    assert.match(card.textContent,/Lab result/);
+    assert([...card.querySelectorAll('button')].some(b=>b.textContent.trim()==='+ Add medication to table'));
+    assert([...card.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('+ Add a med to ')));
+  }
+  assert.deepEqual(errors,[]);dom.window.close();
+});
