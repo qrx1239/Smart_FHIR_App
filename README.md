@@ -17,7 +17,7 @@ Select **Record availability** above the timeline to see the record counts and u
 | Record | Display |
 | --- | --- |
 | Patient | Identity from the selected sandbox patient |
-| Condition | Condition cards and source verification status; erroneous/refuted conditions are omitted |
+| Condition | Main-condition display with Show all and manual selection; repeated entries with the same code set and body site share one card, with source history retained |
 | MedicationRequest | Medication orders grouped under a condition only when `reasonReference` explicitly links them; otherwise kept under Other recorded information |
 | Observation | Numeric result histories grouped by code, unit and supplied reference range; qualitative and undated results remain in the information panel |
 | Encounter | Hospital and emergency encounters on the timeline; other encounters remain in the visits panel |
@@ -29,6 +29,16 @@ Select **Record availability** above the timeline to see the record counts and u
 Medication markers indicate **order dates**, not confirmed use, dispensing, or a treatment start/stop interval. Undated records are retained without inventing a timeline date. Numeric results without supplied reference ranges are not labeled normal. Timeline positions are at month resolution.
 
 Requests are scoped to the selected patient and retrieve all result pages with the SMART client. Failed requests are listed separately. Unknown medication names and missing details are labeled as unavailable, rather than inferred. No clinical medication-condition relationships are generated from drug class.
+
+## Choosing condition timelines
+
+**Main health conditions** is the default display. **Show all recorded conditions** reveals the full set of distinct condition cards. **Choose conditions to display** lets the user select which cards appear in Main health conditions, search the source list, or restore the default selection. These preferences are stored separately for each server/patient in the current browser. They do not change FHIR records or remove anything from the complete Health conditions information panel.
+
+The initial display policy uses a small, explicit SNOMED CT code list and supported ICD-10-CM code families, together with source clinical status and problem-list category. A condition marked inactive/resolved starts in history. Known employment, social-context, and selected dental codes start in Other recorded information. Supported conditions and other ongoing problem-list items start in the main view, including uncommon problem-list conditions. Unknown/unmapped entries remain available through Show all, the chooser, and the information panel. Labels and the word “finding” are not used as exclusion rules.
+
+The SNOMED seed list is documented in `assets/condition-codes.json`, with codes from the [SMART patient-browser R4 catalog](https://github.com/smart-on-fhir/patient-browser/blob/master/public/config/r4.json5) and inspected synthetic sandbox records. It is a configurable display policy, not a comprehensive clinical terminology service or a determination of importance, diagnosis, or record completeness.
+
+Entries are combined only when their full coded concept sets and documented body sites match. Every original Condition resource, source date, status, note, and medication/encounter reference is retained. Conflicting verification statuses are displayed as **Source statuses differ**. If grouped source entries contain an ongoing supported condition, the card stays in the main selection; individual source statuses are available in its history. Different code systems, additional code details, body sites, and uncoded labels are not merged based on a similar name.
 
 ## Prototype features
 

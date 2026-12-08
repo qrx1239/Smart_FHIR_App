@@ -14,6 +14,8 @@
   const month = d => d[0] * 12 + d[1] - 1;
   const status = c => c?.coding?.[0]?.code || '';
   const refId = ref => (ref || '').split('/').filter(Boolean).slice(-1)[0];
+  const conditionPolicy = typeof module !== 'undefined' && module.exports
+    ? require('./condition-display.js') : root.HTT_CONDITIONS;
   function dosageText(d) {
     // Preserve a supplied SIG; structured fields fill in when no SIG is present.
     if (d.text?.trim()) return d.text.trim();
@@ -70,22 +72,47 @@
     const current = now.getFullYear() * 12 + now.getMonth();
     const remember = s => { const d = date(s); if (d) dates.push(month(d)); return d; };
     const unavailable = (type, r) => warnings.push(type + '/' + (r.id || '(no id)') + ': no usable date; available in the information panel.');
-    const conditions = [], condIndex = new Map(), presc = {};
+    const conditions = [], condIndex = new Map(), presc = {}, conditionGroups = new Map();
     for (const r of lists.Condition || []) {
       const verification = status(r.verificationStatus);
       if (['entered-in-error', 'refuted'].includes(verification)) continue;
       const at = remember(r.recordedDate);
-      const key = 'condition-' + (r.id || conditions.length);
-      const clinical = status(r.clinicalStatus) || 'not specified';
-      const from = 'Condition/' + (r.id || 'unknown');
-      const c = {key, name: label(r.code, 'Unnamed condition'), code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
-        status: {v: ['confirmed','provisional','unconfirmed','differential'].includes(verification) ? (verification === 'differential' ? 'provisional' : verification) : 'unknown', from, by: r.recorder?.display || 'Recorder not supplied', date: r.recordedDate || 'Date not supplied'},
-        summary: 'Source status: ' + clinical + (r.recordedDate ? ' · Recorded ' + r.recordedDate : ' · Recorded date not supplied'),
-        plain: 'Record status: ' + clinical + (r.recordedDate ? ' · Recorded ' + r.recordedDate : ' · Recorded date not supplied'),
-        onset: r.onsetDateTime || r.onsetPeriod?.start || r.onsetString || 'Not recorded',
-        docLabs: [], dx: at ? [[at, code(r.code), 'Condition recorded in the sandbox', 'prob', true]] : [], img: [], meds: [], stable: []};
-      conditions.push(c); if (r.id) condIndex.set(r.id, c);
+      const identity = conditionPolicy.identity(r);
+      // Same coded condition and body site share one card, with every source entry retained.
+      let group = identity && conditionGroups.get(identity);
+      if (!group) {
+        group = {key: identity ? 'condition-' + encodeURIComponent(identity) : 'condition-' + (r.id || conditions.length), records: []};
+        if (identity) conditionGroups.set(identity, group);
+        conditions.push(group);
+      }
+      group.records.push(r);
+      if (r.id) condIndex.set(r.id, group);
       if (!at) unavailable('Condition', r);
+    }
+    for (const group of conditions) {
+      const records = group.records.slice().sort((a,b) => (a.recordedDate || '').localeCompare(b.recordedDate || '') || (a.id || '').localeCompare(b.id || ''));
+      const r = records[records.length - 1];
+      const verificationCodes = [...new Set(records.map(x => status(x.verificationStatus) || 'unknown'))];
+      const verification = verificationCodes.length === 1 ? verificationCodes[0] : 'mixed';
+      const clinical = status(r.clinicalStatus) || 'not specified';
+      const from = records.length > 1 ? records.length + ' source entries' : 'Condition/' + (r.id || 'unknown');
+      const statuses = [...new Set(records.map(x => status(x.clinicalStatus) || 'not specified'))].join(', ');
+      const sourceRecords = records.map(x => ({resource: x, id: 'Condition/' + (x.id || 'unknown'), date: x.recordedDate || 'Date not supplied',
+        clinical: status(x.clinicalStatus) || 'Not supplied', verification: status(x.verificationStatus) || 'Not supplied',
+        onset: x.onsetDateTime || x.onsetPeriod?.start || x.onsetString || 'Not supplied',
+        stage: (x.stage || []).map(s => label(s.summary, '')).filter(Boolean).join('; '),
+        notes: (x.note || []).map(n => n.text).filter(Boolean).join('; ')}));
+      const dx = records.filter(x => date(x.recordedDate)).map((x,i) => [date(x.recordedDate), code(x.code),
+        'Source: Condition/' + x.id + ' · Recorded: ' + x.recordedDate + ' · Clinical status: ' + (status(x.clinicalStatus) || 'not supplied') + ' · Verification: ' + (status(x.verificationStatus) || 'not supplied'),
+        (x.category || []).some(c => c.coding?.some(y => y.code === 'problem-list-item')) ? 'prob' : 'enc', i === 0]);
+      Object.assign(group, {name: label(r.code, 'Unnamed condition'), code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
+        displayPolicy: conditionPolicy.aggregate(records), sourceRecords,
+        status: {v: ['confirmed','provisional','unconfirmed','differential','mixed'].includes(verification) ? (verification === 'differential' ? 'provisional' : verification) : 'unknown', from, by: r.recorder?.display || 'Recorder not supplied', date: r.recordedDate || 'Date not supplied'},
+        summary: 'Source status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : '') + (r.recordedDate ? ' · Last recorded ' + r.recordedDate : ''),
+        plain: 'Record status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : ''),
+        onset: r.onsetDateTime || r.onsetPeriod?.start || r.onsetString || 'Not recorded',
+        docLabs: [], dx, img: [], meds: [], stable: []});
+      delete group.records;
     }
     const other = {key: 'ua', name: 'Other recorded information', code: '', summary: 'No condition link supplied by the source', plain: 'These records are not linked to a particular health condition.',
       flags: [], who: '', status: {v: 'none'}, onset: '', docLabs: [], unassigned: true, dx: [], img: [], meds: [], stable: []};
@@ -201,7 +228,11 @@
     conditions.push(other);
     for (const c of conditions) { rel[c.key] = []; labsBy[c.key] = []; }
     labsBy.ua = labs.slice(0, 3).map(x => x.key);
-    const patientData = {name: patientName(patient) + ' · ' + patientAge(patient, now), label: patientName(patient), since: Math.floor(minMonth / 12),
+    const conditionAliases = {};
+    for (const c of conditions) for (const r of c.sourceRecords || []) {
+      if (r.resource.id) conditionAliases['condition-' + r.resource.id] = c.key;
+    }
+    const patientData = {name: patientName(patient) + ' · ' + patientAge(patient, now), label: patientName(patient), since: Math.floor(minMonth / 12), conditionAliases,
       chips: ['', '', dates.length ? 'Records back to ' + Math.floor(minMonth / 12) : 'No dated records returned'],
       conds: conditions, labs, labsBy, rel, acute, dated, otherVisits, reviews: [], reports: [], views: [], conf: {}, presc,
       q2: {meds: Array.from(medications.keys()).slice(0, 3), labs: labs.slice(0, 3).map(x => x.key), from: minMonth}};

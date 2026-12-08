@@ -41,3 +41,19 @@ button{font-family:inherit}
 .tabs{width:auto;max-width:100%}
 .tab{padding:9px 12px;font-size:14px}
 }
+
+.condition-controls{padding:12px 0 4px;border-top:1px solid #eaecf0}
+.condition-view-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.condition-view-buttons button:not(.linkbtn),.condition-chooser-actions button{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:8px 12px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#344054;cursor:pointer}
+.condition-view-buttons button[aria-pressed="true"]{background:#1849a9;color:#fff;border-color:#1849a9}
+.condition-view-buttons .linkbtn{font-size:13px;min-height:40px}
+.condition-view-note{font-size:12px;color:#475467;line-height:1.5;margin:9px 0}
+.condition-chooser{border:1px solid #d0d5dd;border-radius:12px;padding:14px;background:#f9fafb;display:flex;flex-direction:column;gap:12px}
+.condition-chooser p{margin:0;font-size:13px;line-height:1.5;color:#344054}
+.condition-chooser fieldset{margin:0;padding:10px;border:1px solid #eaecf0;border-radius:8px;background:#fff}
+.condition-chooser legend{font-size:12px;font-weight:700;color:#475467;padding:0 4px}
+.condition-choice{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 2px;font-size:14px;color:#1d2939;cursor:pointer}
+.condition-choice input{flex:none;width:18px;height:18px;accent-color:#1849a9}
+.condition-chooser-actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.condition-empty{padding:12px;border:1px solid #b2ddff;border-radius:8px;background:#eff8ff;color:#1849a9;font-size:13px;line-height:1.6}
+.condition-controls button:focus-visible,.condition-controls input:focus-visible{outline:3px solid #1849a9;outline-offset:3px}

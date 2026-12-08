@@ -3,7 +3,7 @@ const patient = {resourceType: 'Patient', id: 'class-demo', name: [{given: ['Cla
 const subject = {reference: 'Patient/class-demo'};
 const concept = (text, code = text) => ({text, coding: [{system: 'http://example.org/test-codes', code, display: text}]});
 const input = {
-  Condition: [{resourceType: 'Condition', id: 'diabetes', subject, code: concept('Type 2 diabetes'), recordedDate: '2020-02-20', verificationStatus: {coding: [{code: 'confirmed'}]}, clinicalStatus: {coding: [{code: 'active'}]}}],
+  Condition: [{resourceType: 'Condition', id: 'diabetes', subject, code: {text:'Type 2 diabetes',coding:[{system:'http://snomed.info/sct',code:'44054006',display:'Type 2 diabetes'}]}, recordedDate: '2020-02-20', verificationStatus: {coding: [{code: 'confirmed'}]}, clinicalStatus: {coding: [{code: 'active'}]}}],
   MedicationRequest: [
     {resourceType: 'MedicationRequest', id: 'rx-a', subject, intent: 'order', status: 'active', medicationCodeableConcept: concept('Example medicine A'), authoredOn: '2022-03-01', reasonReference: [{reference: 'Condition/diabetes'}], dosageInstruction: [{text: 'One tablet daily'}]},
     {resourceType: 'MedicationRequest', id: 'rx-undated', subject, intent: 'order', status: 'unknown', medicationCodeableConcept: concept('Undated example medicine')}

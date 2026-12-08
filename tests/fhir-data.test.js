@@ -29,7 +29,8 @@ test('rejects records for another patient and erroneous/refuted conditions', () 
     {...input.Condition[0], id:'wrong-patient', subject:{reference:'Patient/another'}},
     {...input.Condition[0], id:'refuted', verificationStatus:{coding:[{code:'refuted'}]}}
   ]});
-  assert.deepEqual(d.patientData.conds.filter(c => !c.unassigned).map(c => c.key), ['condition-diabetes']);
+  assert.equal(d.patientData.conds.filter(c => !c.unassigned).length, 1);
+  assert.equal(d.patientData.conds[0].sourceRecords[0].id, 'Condition/diabetes');
 });
 test('does not combine different result units or manufacture reference ranges', () => {
   const d = convert({Observation:[...input.Observation,

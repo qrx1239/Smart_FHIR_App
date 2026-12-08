@@ -6,20 +6,21 @@ const {JSDOM} = require('jsdom');
 const {patient, input} = require('./fixtures.js');
 const root = path.join(__dirname, '..');
 const settle = () => new Promise(resolve => setTimeout(resolve, 30));
-async function open({demo=false, data=input, fail=[], missingPatient=false, signedIn=true}={}) {
+async function open({demo=false, data=input, fail=[], missingPatient=false, signedIn=true, storedChoices={}, patientRecord=patient}={}) {
   const dom = new JSDOM(fs.readFileSync(path.join(root,'index.html'),'utf8'), {url:'https://example.org/Smart_FHIR_App/' + (demo?'?demo=1':''),runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window, errors=[], requests=[];
+  for(const [key,value] of Object.entries(storedChoices)) w.localStorage.setItem(key,value);
   w.addEventListener('error',e => errors.push(e.error || e.message));
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
   w.HTMLElement.prototype.scrollIntoView=function(){};
   w.fetch=async url=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(path.join(root,'assets/app-template.json'),'utf8'))});
   w.FHIR={oauth2:{ready:async()=>{
     if (!signedIn) throw Error('No session');
-    return {patient:{id:missingPatient?null:patient.id,read:async()=>patient},state:{serverUrl:'https://example.org/fhir'},request:async(url,opts)=>{
+    return {patient:{id:missingPatient?null:patientRecord.id,read:async()=>patientRecord},state:{serverUrl:'https://example.org/fhir'},request:async(url,opts)=>{
       requests.push({url,opts});const type=url.split('?')[0];if(fail.includes(type)) throw Error('Access denied');return data[type]||[];
     }};
   }}};
-  for (const f of ['preact.js','template-runtime.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
+  for (const f of ['preact.js','template-runtime.js','condition-display.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
   await settle();
   return {dom,w,errors,requests};
 }
@@ -102,5 +103,64 @@ test('clinician condition tables retain their footer after Collapse all',async()
     assert([...card.querySelectorAll('button')].some(b=>b.textContent.trim()==='+ Add medication to table'));
     assert([...card.querySelectorAll('button')].some(b=>b.textContent.trim().startsWith('+ Add a med to ')));
   }
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+const displayFixture={...input,Condition:[...input.Condition,
+  {resourceType:'Condition',id:'employment',subject:{reference:'Patient/'+patient.id},code:{text:'Full-time employment (finding)',coding:[{system:'http://snomed.info/sct',code:'160903007'}]},recordedDate:'2024-01-01',clinicalStatus:{coding:[{code:'active'}]}},
+  {resourceType:'Condition',id:'dental',subject:{reference:'Patient/'+patient.id},code:{text:'Fractured dental filling (finding)',coding:[{system:'http://snomed.info/sct',code:'278588009'}]},recordedDate:'2023-01-01',clinicalStatus:{coding:[{code:'resolved'}]}}
+]};
+const button=(w,name)=>[...w.document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===name||b.textContent.trim()===name);
+const cardNames=w=>[...w.document.querySelectorAll('[id^="card-"] .sechead')].map(x=>x.textContent);
+test('main view hides contextual cards while Show all restores them and leaves medications intact',async()=>{
+  const {dom,w,errors}=await open({data:displayFixture});
+  assert(cardNames(w).some(n=>n.includes('Type 2 diabetes')));
+  assert(!cardNames(w).some(n=>/employment|dental/.test(n)));
+  assert.match(w.document.getElementById('sidecard').textContent,/Example medicine A/);
+  button(w,'Show all recorded conditions').click();await settle();
+  assert(cardNames(w).some(n=>n.includes('employment')));assert(cardNames(w).some(n=>n.includes('dental')));
+  button(w,'Main health conditions').click();await settle();
+  assert(!cardNames(w).some(n=>/employment|dental/.test(n)));assert.deepEqual(errors,[]);dom.window.close();
+});
+test('condition chooser supports manual additions, removals and resetting the default',async()=>{
+  const {dom,w,errors}=await open({data:displayFixture});
+  button(w,'Choose conditions to display').click();await settle();
+  let box=w.document.querySelector('input[aria-label="Full-time employment (finding)"]');
+  assert.equal(box.checked,false);box.checked=true;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert(cardNames(w).some(n=>n.includes('employment')));
+  box=w.document.querySelector('input[aria-label="Type 2 diabetes"]');box.checked=false;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert(!cardNames(w).some(n=>n.includes('Type 2 diabetes')));
+  button(w,'Use default selection').click();await settle();
+  assert(cardNames(w).some(n=>n.includes('Type 2 diabetes')));assert(!cardNames(w).some(n=>n.includes('employment')));
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('display preferences persist for the same patient and do not apply to another patient',async()=>{
+  let state=await open({data:displayFixture});
+  button(state.w,'Choose conditions to display').click();await settle();
+  const box=state.w.document.querySelector('input[aria-label="Full-time employment (finding)"]');box.checked=true;box.dispatchEvent(new state.w.Event('change',{bubbles:true}));await settle();
+  const storedChoices={};for(let i=0;i<state.w.localStorage.length;i++){const key=state.w.localStorage.key(i);storedChoices[key]=state.w.localStorage.getItem(key);}
+  state.dom.window.close();
+  state=await open({data:displayFixture,storedChoices});assert(cardNames(state.w).some(n=>n.includes('employment')));state.dom.window.close();
+  const other={...patient,id:'another-patient'};
+  const otherData={Condition:displayFixture.Condition.map(c=>({...c,subject:{reference:'Patient/'+other.id}}))};
+  state=await open({data:otherData,patientRecord:other,storedChoices});assert(!cardNames(state.w).some(n=>n.includes('employment')));state.dom.window.close();
+});
+test('all source conditions remain in the information panel and can be revealed on the timeline',async()=>{
+  const {dom,w,errors}=await open({data:displayFixture});
+  const select=w.document.querySelector('#sidecard select');select.value='conds';select.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert.match(w.document.getElementById('sidecard').textContent,/Full-time employment/);
+  const sourceButton=[...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('Full-time employment'));
+  sourceButton.click();await settle();
+  assert.match(w.document.getElementById('sidecard').textContent,/Condition\/employment/);
+  button(w,'Show on timeline').click();await settle();
+  assert(cardNames(w).some(n=>n.includes('employment')));assert.deepEqual(errors,[]);dom.window.close();
+});
+test('previously saved custom views retain condition selections after entries are combined',async()=>{
+  const key='htt-views:'+encodeURIComponent('https://example.org/fhir|'+patient.id);
+  const storedChoices={[key]:JSON.stringify({dol:[{id:'legacy-view',name:'Saved diabetes view',sel:['cond:condition-diabetes'],from:2020*12,to:2026*12+11}]})};
+  const {dom,w,errors}=await open({storedChoices});
+  button(w,'Customize view').click();await settle();
+  const saved=[...w.document.querySelectorAll('button')].find(b=>b.textContent.includes('Saved diabetes view'));
+  assert(saved);saved.click();await settle();
+  assert.match(w.document.querySelector('.tblmin').textContent,/Type 2 diabetes/);
   assert.deepEqual(errors,[]);dom.window.close();
 });
