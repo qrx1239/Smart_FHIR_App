@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {mapRecord} = require('../assets/fhir-data.js');
+const {mapRecord, dosageText} = require('../assets/fhir-data.js');
 const {patient, input, subject, concept} = require('./fixtures.js');
 const now = new Date('2026-12-08T12:00:00Z');
 const convert = data => mapRecord(patient, data, 'https://example.org/fhir', now);
@@ -70,4 +70,26 @@ test('excludes medication proposals, do-not-perform orders and erroneous results
   ], Observation:[{...input.Observation[0],status:'entered-in-error'}]}).patientData;
   assert.equal(d.conds[0].meds.length,0);
   assert.equal(d.labs.length,0);
+});
+test('shows the once-daily structured schedule used by sandbox medication records', () => {
+  const text = dosageText({timing:{repeat:{frequency:1,period:1,periodUnit:'d'}},doseAndRate:[{doseQuantity:{value:1}}]});
+  assert.match(text,/once a day/);
+  assert.match(text,/unit not supplied/);
+  assert.doesNotMatch(text,/tablet|mg/);
+});
+test('keeps the original free-text SIG intact', () => {
+  assert.equal(dosageText({text:'Follow the taper instructions supplied.',timing:{repeat:{frequency:1,period:1,periodUnit:'d'}}}), 'Follow the taper instructions supplied.');
+});
+test('preserves ranges, as-needed use, route and supplied dose units', () => {
+  const text=dosageText({timing:{repeat:{frequency:1,frequencyMax:2,period:1,periodUnit:'d'}},asNeededBoolean:true,route:concept('Oral'),doseAndRate:[{doseQuantity:{value:5,unit:'mg'}}]});
+  assert.match(text,/1–2 times a day/);assert.match(text,/as needed/);assert.match(text,/Route: Oral/);assert.match(text,/5 mg/);
+});
+test('does not assume a frequency when it is absent', () => {
+  assert.equal(dosageText({timing:{repeat:{period:6,periodUnit:'h'}}}), '');
+});
+test('mapping uses structured frequency in the medication list and order detail', () => {
+  const r={...input.MedicationRequest[0],dosageInstruction:[{timing:{repeat:{frequency:2,period:1,periodUnit:'d'}},doseAndRate:[{doseQuantity:{value:10,unit:'mg'}}]}]};
+  const med=convert({Condition:input.Condition,MedicationRequest:[r]}).patientData.conds[0].meds[0];
+  assert.match(med.sub,/10 mg.*twice a day/);
+  assert.match(med.segs[0][5].l.find(([name])=>name==='Directions')[1],/twice a day/);
 });

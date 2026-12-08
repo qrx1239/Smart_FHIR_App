@@ -14,6 +14,37 @@
   const month = d => d[0] * 12 + d[1] - 1;
   const status = c => c?.coding?.[0]?.code || '';
   const refId = ref => (ref || '').split('/').filter(Boolean).slice(-1)[0];
+  function dosageText(d) {
+    // Preserve a supplied SIG; structured fields fill in when no SIG is present.
+    if (d.text?.trim()) return d.text.trim();
+    const quantity = q => Number.isFinite(q?.value)
+      ? [q.comparator, q.value, q.unit || q.code || '(unit not supplied)'].filter(x => x != null && x !== '').join(' ')
+      : '';
+    const doses = (d.doseAndRate || []).map(x => x.doseQuantity ? quantity(x.doseQuantity)
+      : x.doseRange ? [quantity(x.doseRange.low), quantity(x.doseRange.high)].filter(Boolean).join(' to ') : '').filter(Boolean);
+    const repeat = d.timing?.repeat || {};
+    let timing = label(d.timing?.code, '');
+    const units = {s:'second',min:'minute',h:'hour',d:'day',wk:'week',mo:'month',a:'year'};
+    if (!timing && Number.isFinite(repeat.frequency) && repeat.frequency > 0
+        && Number.isFinite(repeat.period) && repeat.period > 0 && units[repeat.periodUnit]) {
+      const frequency = repeat.frequencyMax && repeat.frequencyMax !== repeat.frequency
+        ? repeat.frequency + '–' + repeat.frequencyMax : String(repeat.frequency);
+      const period = repeat.periodMax && repeat.periodMax !== repeat.period
+        ? repeat.period + '–' + repeat.periodMax : String(repeat.period);
+      const once = frequency === '1', twice = frequency === '2', single = period === '1';
+      const unit = units[repeat.periodUnit] + (single ? '' : 's');
+      timing = (once ? 'once' : twice ? 'twice' : frequency + ' times') + (single ? ' a ' + unit : ' every ' + period + ' ' + unit);
+    }
+    const days = {mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
+    const onDays = repeat.dayOfWeek?.length ? 'on ' + repeat.dayOfWeek.map(x => days[x] || x).join(', ') : '';
+    const atTimes = repeat.timeOfDay?.length ? 'at ' + repeat.timeOfDay.join(', ') : '';
+    const asNeeded = d.asNeededCodeableConcept ? 'as needed for ' + label(d.asNeededCodeableConcept)
+      : d.asNeededBoolean === true ? 'as needed' : '';
+    const route = label(d.route, '');
+    const extra = (d.additionalInstruction || []).map(x => label(x, '')).filter(Boolean);
+    return [doses.length ? 'Dose: ' + doses.join('; ') : '', timing, onDays, atTimes, asNeeded,
+      route ? 'Route: ' + route : '', d.patientInstruction, ...extra].filter(Boolean).join(' · ');
+  }
   function patientName(p) {
     const n = p.name?.find(n => n.use === 'official') || p.name?.[0];
     return n?.text || [n?.given?.join(' '), n?.family].filter(Boolean).join(' ') || 'Sandbox patient';
@@ -66,7 +97,7 @@
       const contained = (r.contained || []).find(x => '#' + x.id === r.medicationReference?.reference);
       const referenced = medicationResources.find(x => x.id === refId(r.medicationReference?.reference));
       const name = label(r.medicationCodeableConcept || contained?.code || referenced?.code, r.medicationReference?.display || 'Medication name not supplied');
-      const instructions = (r.dosageInstruction || []).map(d => d.text || [d.doseAndRate?.[0]?.doseQuantity?.value, d.doseAndRate?.[0]?.doseQuantity?.unit, label(d.timing?.code, '')].filter(x => x != null && x !== '').join(' ')).filter(Boolean).join('; ') || 'Directions not supplied';
+      const instructions = (r.dosageInstruction || []).map(dosageText).filter(Boolean).join('; ') || 'Directions not supplied';
       const at = remember(r.authoredOn);
       const details = {t: name + ' · medication order', c: '#067647',
         l: [['Source', 'MedicationRequest/' + (r.id || 'unknown')], ['Order status', r.status || 'unknown'], ['Order date', r.authoredOn || 'Not supplied'], ['Directions', instructions]],
@@ -176,7 +207,7 @@
       q2: {meds: Array.from(medications.keys()).slice(0, 3), labs: labs.slice(0, 3).map(x => x.key), from: minMonth}};
     return {patientData, allergies, minMonth, maxMonth, counts, warnings, storageId: encodeURIComponent(serverUrl + '|' + patient.id)};
   }
-  const api = {mapRecord, belongs, date, patientName};
+  const api = {mapRecord, belongs, date, patientName, dosageText};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HTT_FHIR = api;
 })(typeof window === 'undefined' ? globalThis : window);
