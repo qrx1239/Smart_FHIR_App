@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {classify}=require('../assets/condition-display.js');
+const {classify,patientLabel}=require('../assets/condition-display.js');
 const {mapRecord}=require('../assets/fhir-data.js');
 const {patient,input,subject}=require('./fixtures.js');
 const snomed=(id,code,name,clinical='active',extra={})=>({resourceType:'Condition',id,subject,
@@ -16,10 +16,31 @@ test('employment and dental codes stay outside the default condition cards',()=>
   assert.equal(classify(employment).main,false);assert.equal(classify(dental).main,false);
   assert.equal(classify(hypertension).main,true);
 });
-test('keeps a supported clinical finding and an uncommon active problem-list condition',()=>{
-  assert.equal(classify(snomed('bmi','162864005','Body mass index 30+ - obesity (finding)')).main,true);
+test('BMI findings and uncommon active problem-list entries do not create default cards',()=>{
+  assert.equal(classify(snomed('bmi','162864005','Body mass index 30+ - obesity (finding)')).main,false);
   const rare={...snomed('rare','test-unmapped-code','Uncommon condition'),category:[{coding:[{code:'problem-list-item'}]}]};
-  assert.equal(classify(rare).main,true);
+  assert.equal(classify(rare).main,false);
+});
+test('acute events and history entries stay out of the common diagnosis selection even when active',()=>{
+  for(const [code,name] of [['401303003','Acute ST segment elevation myocardial infarction (disorder)'],['22298006','Myocardial infarction (disorder)'],['399211009','History of myocardial infarction (situation)'],['91302008','Sepsis (disorder)']]) {
+    assert.equal(classify(snomed('source',code,name,'active',{category:[{coding:[{code:'problem-list-item'}]}]})).main,false);
+  }
+});
+test('familiar ongoing diagnoses are selected by code despite terminology tags',()=>{
+  for(const code of ['44054006','59621000','55822004','195967001','239872002','414545008']) assert.equal(classify(snomed('source',code,'Source label (disorder)')).main,true);
+});
+test('plain display titles keep source resources intact and preserve additional qualifiers',()=>{
+  const before=JSON.stringify(hypertension);
+  assert.equal(patientLabel(hypertension,hypertension.code.text),'High blood pressure');
+  assert.equal(JSON.stringify(hypertension),before);
+  assert.equal(patientLabel(dental,dental.code.text),'Fractured dental filling');
+  assert.equal(patientLabel({...hypertension,bodySite:[{text:'Left'}]},'Left-sided source label (disorder)'),'Left-sided source label');
+  assert.equal(patientLabel({...hypertension,code:{coding:[...hypertension.code.coding,{system:'http://example.org/detail',code:'specific'}]}},'Specific subtype (disorder)'),'Specific subtype');
+  assert.equal(patientLabel(hypertension,'Possible hypertension (disorder)'),'Possible hypertension');
+});
+test('remission and documented abatement are not treated as ongoing default diagnoses',()=>{
+  assert.equal(classify({...hypertension,clinicalStatus:{coding:[{code:'remission'}]}}).main,false);
+  assert.equal(classify({...hypertension,abatementDateTime:'2025-01-01'}).main,false);
 });
 test('source codes rather than labels drive the selection',()=>{
   assert.equal(classify({...employment,code:{...employment.code,text:'Diabetes'}}).main,false);

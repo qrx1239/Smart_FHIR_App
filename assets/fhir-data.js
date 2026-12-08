@@ -97,7 +97,7 @@
       const clinical = status(r.clinicalStatus) || 'not specified';
       const from = records.length > 1 ? records.length + ' source entries' : 'Condition/' + (r.id || 'unknown');
       const statuses = [...new Set(records.map(x => status(x.clinicalStatus) || 'not specified'))].join(', ');
-      const sourceRecords = records.map(x => ({resource: x, id: 'Condition/' + (x.id || 'unknown'), date: x.recordedDate || 'Date not supplied',
+      const sourceRecords = records.map(x => ({resource: x, name: label(x.code, 'Unnamed condition'), id: 'Condition/' + (x.id || 'unknown'), date: x.recordedDate || 'Date not supplied',
         clinical: status(x.clinicalStatus) || 'Not supplied', verification: status(x.verificationStatus) || 'Not supplied',
         onset: x.onsetDateTime || x.onsetPeriod?.start || x.onsetString || 'Not supplied',
         stage: (x.stage || []).map(s => label(s.summary, '')).filter(Boolean).join('; '),
@@ -105,7 +105,8 @@
       const dx = records.filter(x => date(x.recordedDate)).map((x,i) => [date(x.recordedDate), code(x.code),
         'Source: Condition/' + x.id + ' · Recorded: ' + x.recordedDate + ' · Clinical status: ' + (status(x.clinicalStatus) || 'not supplied') + ' · Verification: ' + (status(x.verificationStatus) || 'not supplied'),
         (x.category || []).some(c => c.coding?.some(y => y.code === 'problem-list-item')) ? 'prob' : 'enc', i === 0]);
-      Object.assign(group, {name: label(r.code, 'Unnamed condition'), code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
+      const sourceName = label(r.code, 'Unnamed condition');
+      Object.assign(group, {name: conditionPolicy.patientLabel(r, sourceName), sourceName, code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
         displayPolicy: conditionPolicy.aggregate(records), sourceRecords,
         status: {v: ['confirmed','provisional','unconfirmed','differential','mixed'].includes(verification) ? (verification === 'differential' ? 'provisional' : verification) : 'unknown', from, by: r.recorder?.display || 'Recorder not supplied', date: r.recordedDate || 'Date not supplied'},
         summary: 'Source status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : '') + (r.recordedDate ? ' · Last recorded ' + r.recordedDate : ''),

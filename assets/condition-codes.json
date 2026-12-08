@@ -1,6 +1,52 @@
 {
   "source": "https://github.com/smart-on-fhir/patient-browser/blob/master/public/config/r4.json5",
-  "main": {
+  "context": {
+    "423315002": "Limited social contact (finding)",
+    "314529007": "Medication review due (situation)",
+    "160904001": "Part-time employment (finding)",
+    "266948004": "Has a criminal record (finding)",
+    "160903007": "Full-time employment (finding)",
+    "73438004": "Unemployed (finding)",
+    "66383009": "Gingivitis (disorder)",
+    "278588009": "Fractured dental filling (finding)",
+    "741062008": "Not in labor force (finding)",
+    "224299000": "Received higher education (finding)",
+    "105531004": "Housing unsatisfactory (finding)",
+    "160968000": "Risk activity involvement (finding)",
+    "422650009": "Social isolation (finding)"
+  },
+  "common": {
+    "15777000": "Prediabetes",
+    "38341003": "High blood pressure",
+    "44054006": "Type 2 diabetes",
+    "49436004": "Atrial fibrillation (AFib)",
+    "53741008": "Coronary heart disease",
+    "55822004": "High cholesterol or triglycerides",
+    "59621000": "High blood pressure",
+    "64859006": "Osteoporosis",
+    "69896004": "Rheumatoid arthritis",
+    "83664006": "Underactive thyroid",
+    "88805009": "Chronic heart failure",
+    "185086009": "Chronic obstructive bronchitis",
+    "195967001": "Asthma",
+    "201834006": "Hand arthritis (osteoarthritis)",
+    "233678006": "Childhood asthma",
+    "239872002": "Hip arthritis (osteoarthritis)",
+    "239873007": "Knee arthritis (osteoarthritis)",
+    "370143000": "Depression",
+    "414545008": "Coronary heart disease",
+    "431855005": "Chronic kidney disease, stage 1",
+    "431856006": "Chronic kidney disease, stage 2",
+    "124171000119105": "Chronic migraine without aura"
+  },
+  "displayNameSources": [
+    "https://medlineplus.gov/highbloodpressure.html",
+    "https://medlineplus.gov/osteoarthritis.html",
+    "https://github.com/smart-on-fhir/patient-browser/blob/master/public/config/r4.json5",
+    "https://www.nhlbi.nih.gov/health/coronary-heart-disease"
+  ],
+  "policy": "Only curated ongoing diagnoses start in the common view. Findings, acute events, history-only and unmapped entries remain accessible; problem-list category alone does not select an entry.",
+  "sourceCatalog": {
     "15777000": "Prediabetes",
     "22298006": "Myocardial Infarction",
     "26929004": "Alzheimer's disease (disorder)",
@@ -54,20 +100,5 @@
     "414545008": "Ischemic heart disease (disorder)",
     "59621000": "Essential hypertension (disorder)",
     "91302008": "Sepsis (disorder)"
-  },
-  "context": {
-    "423315002": "Limited social contact (finding)",
-    "314529007": "Medication review due (situation)",
-    "160904001": "Part-time employment (finding)",
-    "266948004": "Has a criminal record (finding)",
-    "160903007": "Full-time employment (finding)",
-    "73438004": "Unemployed (finding)",
-    "66383009": "Gingivitis (disorder)",
-    "278588009": "Fractured dental filling (finding)",
-    "741062008": "Not in labor force (finding)",
-    "224299000": "Received higher education (finding)",
-    "105531004": "Housing unsatisfactory (finding)",
-    "160968000": "Risk activity involvement (finding)",
-    "422650009": "Social isolation (finding)"
   }
 }

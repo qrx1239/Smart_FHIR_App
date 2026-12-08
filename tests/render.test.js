@@ -118,13 +118,13 @@ test('main view hides contextual cards while Show all restores them and leaves m
   assert.match(w.document.getElementById('sidecard').textContent,/Example medicine A/);
   button(w,'Show all recorded conditions').click();await settle();
   assert(cardNames(w).some(n=>n.includes('employment')));assert(cardNames(w).some(n=>n.includes('dental')));
-  button(w,'Main health conditions').click();await settle();
+  button(w,'Common diagnoses').click();await settle();
   assert(!cardNames(w).some(n=>/employment|dental/.test(n)));assert.deepEqual(errors,[]);dom.window.close();
 });
 test('condition chooser supports manual additions, removals and resetting the default',async()=>{
   const {dom,w,errors}=await open({data:displayFixture});
   button(w,'Choose conditions to display').click();await settle();
-  let box=w.document.querySelector('input[aria-label="Full-time employment (finding)"]');
+  let box=w.document.querySelector('input[aria-label="Full-time employment"]');
   assert.equal(box.checked,false);box.checked=true;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
   assert(cardNames(w).some(n=>n.includes('employment')));
   box=w.document.querySelector('input[aria-label="Type 2 diabetes"]');box.checked=false;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
@@ -136,7 +136,7 @@ test('condition chooser supports manual additions, removals and resetting the de
 test('display preferences persist for the same patient and do not apply to another patient',async()=>{
   let state=await open({data:displayFixture});
   button(state.w,'Choose conditions to display').click();await settle();
-  const box=state.w.document.querySelector('input[aria-label="Full-time employment (finding)"]');box.checked=true;box.dispatchEvent(new state.w.Event('change',{bubbles:true}));await settle();
+  const box=state.w.document.querySelector('input[aria-label="Full-time employment"]');box.checked=true;box.dispatchEvent(new state.w.Event('change',{bubbles:true}));await settle();
   const storedChoices={};for(let i=0;i<state.w.localStorage.length;i++){const key=state.w.localStorage.key(i);storedChoices[key]=state.w.localStorage.getItem(key);}
   state.dom.window.close();
   state=await open({data:displayFixture,storedChoices});assert(cardNames(state.w).some(n=>n.includes('employment')));state.dom.window.close();
@@ -162,5 +162,25 @@ test('previously saved custom views retain condition selections after entries ar
   const saved=[...w.document.querySelectorAll('button')].find(b=>b.textContent.includes('Saved diabetes view'));
   assert(saved);saved.click();await settle();
   assert.match(w.document.querySelector('.tblmin').textContent,/Type 2 diabetes/);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('common diagnosis view removes the sparse acute and BMI cards shown in the screenshot and keeps original wording in details',async()=>{
+  const records=[['htn','59621000','Essential hypertension (disorder)'],['heart','414545008','Ischemic heart disease (disorder)'],['hip','239872002','Osteoarthritis of hip (disorder)'],
+    ['mi','401303003','Acute ST segment elevation myocardial infarction (disorder)'],['bmi','162864005','Body mass index 30+ - obesity (finding)'],['sepsis','91302008','Sepsis (disorder)']].map(([id,code,name])=>({
+    resourceType:'Condition',id,subject:{reference:'Patient/'+patient.id},code:{text:name,coding:[{system:'http://snomed.info/sct',code,display:name}]},
+    recordedDate:'2024-01-01',clinicalStatus:{coding:[{code:'active'}]},category:[{coding:[{code:'problem-list-item'}]}]
+  }));
+  const {dom,w,errors}=await open({data:{...input,Condition:records}});
+  const headings=cardNames(w).join(' ');
+  assert.match(headings,/High blood pressure/);assert.match(headings,/Coronary heart disease/);assert.match(headings,/Hip arthritis/);
+  assert.doesNotMatch(headings,/myocardial|Body mass|Sepsis|\(disorder\)|\(finding\)/);
+  assert.match(w.document.getElementById('sidecard').textContent,/Example medicine A/);
+  const select=w.document.querySelector('#sidecard select');select.value='conds';select.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  const entry=[...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('High blood pressure'));assert(entry);entry.click();await settle();
+  assert.match(w.document.getElementById('sidecard').textContent,/Original record wording/);
+  assert.match(w.document.getElementById('sidecard').textContent,/Essential hypertension \(disorder\)/);
+  button(w,'Show all recorded conditions').click();await settle();
+  assert.match(cardNames(w).join(' '),/Acute ST segment elevation myocardial infarction/);
+  assert.match(cardNames(w).join(' '),/Body mass index/);assert.match(cardNames(w).join(' '),/Sepsis/);
   assert.deepEqual(errors,[]);dom.window.close();
 });
