@@ -1,0 +1,73 @@
+(function () {
+  'use strict';
+  const node = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const types = ['Condition', 'MedicationRequest', 'AllergyIntolerance', 'Observation', 'Encounter', 'Immunization', 'Procedure', 'DiagnosticReport'];
+  const status = text => { node('session-status').hidden = false; node('session-status').textContent = text; };
+  window.HTT_SIGN_OUT = function () {
+    // This clears the local sandbox app session. It does not log out the remote EHR.
+    sessionStorage.clear();
+    location.href = './';
+  };
+  node('record-signout').addEventListener('click', window.HTT_SIGN_OUT);
+  async function mount() {
+    const response = await fetch('./assets/app-template.json');
+    if (!response.ok) throw new Error('The timeline could not be loaded.');
+    const tree = await response.json();
+    window.HTT_MOUNT(tree);
+    node('app').hidden = false;
+    node('welcome').hidden = true;
+    node('record-tools').hidden = false;
+    if (!window.HTT_RECORD) {
+      node('record-tools').querySelector('a').hidden = true;
+      node('load-details').hidden = true;
+      node('record-signout').textContent = 'Back to sign-in';
+    }
+  }
+  async function start() {
+    try {
+      if (params.get('demo') === '1') { await mount(); return; }
+      if (!window.FHIR?.oauth2) throw new Error('The sign-in service could not load. Refresh to try again, or use the sample preview.');
+      let client;
+      try { client = await FHIR.oauth2.ready(); }
+      catch (error) {
+        if (['code','error','state'].some(key => params.has(key))) throw new Error('Sign-in could not be completed. Please select Sign in to try again.');
+        status('Classroom sandbox · Sign in or preview a fictional patient.');
+        return;
+      }
+      if (!client.patient?.id) throw new Error('No patient was selected. Start a new sign-in.');
+      status('Loading your sandbox records…');
+      const patient = await client.patient.read();
+      if (!patient?.id || patient.id !== client.patient.id) throw new Error('The patient record did not match the selected patient. Please sign in again.');
+      const records = {}, messages = [];
+      const results = await Promise.allSettled(types.map(async type => {
+        const query = new URLSearchParams({patient: client.patient.id, _count: '100'});
+        if (type === 'MedicationRequest') query.set('_include', 'MedicationRequest:medication');
+        const result = await client.request(type + '?' + query, {flat: true, pageLimit: 0});
+        if (!Array.isArray(result)) throw new Error('Unexpected search response');
+        records[type] = result.filter(r => r.resourceType === type && HTT_FHIR.belongs(r, patient.id));
+        if (type === 'MedicationRequest') records.Medication = result.filter(r => r.resourceType === 'Medication');
+        return records[type].length;
+      }));
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled') messages.push(types[i] + ': ' + r.value + ' records returned.');
+        else { records[types[i]] = []; messages.push(types[i] + ': unavailable or access not granted.'); }
+      });
+      window.HTT_RECORD = HTT_FHIR.mapRecord(patient, records, client.state?.serverUrl || 'sandbox');
+      HTT_RECORD.unavailable = types.filter((type, i) => results[i].status === 'rejected');
+      if (HTT_RECORD.unavailable.length) node('load-details').open = true;
+      messages.push(...HTT_RECORD.warnings);
+      for (const text of messages) { const li = document.createElement('li'); li.textContent = text; node('load-status').append(li); }
+      // Remove the OAuth callback parameters after the client has stored its session.
+      if (params.has('code') || params.has('state')) history.replaceState(null, '', location.pathname);
+      await mount();
+    } catch (error) {
+      status('Choose Sign in to try again, or open the sample preview.');
+      node('session-error').textContent = error.message || 'The timeline could not be loaded.';
+      node('session-error').hidden = false;
+      node('app').hidden = true;
+      node('welcome').hidden = false;
+    }
+  }
+  start();
+})();

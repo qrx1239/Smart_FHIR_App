@@ -1,0 +1,38 @@
+body { margin: 0; background: #f5f5fc; }
+[hidden] { display: none !important; }
+#welcome { padding: 24px; color: #252d4b; font: 400 20px/1.6 Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.welcome-hero { min-height: 236px; display: grid; place-items: center; padding: 32px 40px; box-sizing: border-box; border: 2px solid #426b8b; border-radius: 32px; background: radial-gradient(ellipse at 38% 120%, #09818b 0%, transparent 62%), radial-gradient(ellipse at 95% -20%, #8060ae 0%, transparent 65%), linear-gradient(115deg, #0a2545, #17536d 53%, #3c2b6c); color: #fff; box-shadow: 0 14px 32px rgb(29 43 75 / 9%); }
+.welcome-brand { display: flex; align-items: center; justify-content: center; gap: 28px; text-align: center; }
+.welcome-brand img { width: 100px; height: 100px; object-fit: contain; background: #fff; border-radius: 24px; padding: 12px; flex: none; box-sizing: border-box; }
+.welcome-brand h1 { margin: 0; font-size: clamp(32px, 4.2vw, 58px); font-weight: 750; letter-spacing: -.025em; line-height: 1.2; }
+.welcome-statement { margin: 16px 0 0; font-size: clamp(18px, 2.1vw, 29px); font-weight: 600; color: #e5fbff; }
+.welcome-card { margin-top: 32px; padding: 40px; background: #fff; border: 2px solid #dfe1f5; border-radius: 28px; }
+.welcome-card > p { margin: 0 0 28px; max-width: 1100px; font-size: clamp(20px, 2vw, 30px); line-height: 1.6; }
+.welcome-links { margin: 0; padding-left: 30px; }
+.welcome-links li + li { margin-top: 10px; }
+.welcome-links a { font-size: clamp(20px, 2vw, 28px); }
+#welcome a { color: #4d43ad; text-underline-offset: 6px; }
+#welcome a:hover { color: #30287e; }
+#welcome a:focus-visible, #record-tools :focus-visible { outline: 3px solid #126f83; outline-offset: 5px; border-radius: 3px; }
+.welcome-preview { display: flex; align-items: baseline; gap: 12px 24px; flex-wrap: wrap; margin-top: 32px; padding-top: 22px; border-top: 1px solid #ececf5; font-size: 16px; }
+.welcome-preview span { color: #58627c; }
+#session-status { margin: 28px 0 0; color: #58627c; font-size: 17px; }
+#session-error { margin: 20px 0 0; color: #a32525; font-size: 18px; }
+.record-notice { border: 1px solid #b2d5e8; background: #eef7fb; color: #244b60; border-radius: 12px; padding: 12px 16px; font-size: 13px; line-height: 1.6; }
+#record-tools { max-width: 1260px; margin: 18px auto 0; padding: 0 20px; font: 14px/1.5 system-ui, sans-serif; color: #344054; }
+#record-tools a { color: #1849a9; margin-right: 20px; }
+#record-tools button { font: inherit; padding: 7px 14px; border: 1px solid #d0d5dd; background: white; color: #344054; border-radius: 8px; cursor: pointer; }
+#load-details { margin-top: 12px; }
+#load-details summary { cursor: pointer; }
+#load-status { max-height: 180px; overflow: auto; }
+@media (max-width: 650px) {
+  #welcome { padding: 16px; }
+  .welcome-hero { min-height: 280px; border-radius: 24px; padding: 28px 18px; }
+  .welcome-brand { flex-direction: column; gap: 20px; }
+  .welcome-brand img { width: 82px; height: 82px; border-radius: 20px; }
+  .welcome-brand h1 { font-size: 33px; }
+  .welcome-statement { font-size: 18px; margin-top: 10px; }
+  .welcome-card { margin-top: 22px; padding: 26px 24px; border-radius: 22px; }
+  .welcome-card > p { font-size: 20px; margin-bottom: 22px; }
+  .welcome-links a { font-size: 21px; }
+}

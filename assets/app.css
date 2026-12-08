@@ -1,0 +1,43 @@
+
+body{margin:0;background:#F5F7FA}
+button{font-family:inherit}
+.bar{position:absolute;top:7px;height:26px;border:0;border-radius:6px;cursor:pointer;padding:0 8px;font-size:12px;font-weight:600;text-align:left;white-space:nowrap;overflow:hidden}
+.dot{position:absolute;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;z-index:2;box-sizing:content-box}
+.tick{position:absolute;top:4px;height:32px;width:4px;margin-left:-3px;background:#054F31;border:1px solid #fff;border-radius:2px;z-index:3;padding:0;cursor:pointer}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #D0D5DD;font-size:14px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:8px}
+.tip{position:absolute;z-index:20;background:#101828;color:#fff;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:8px;white-space:pre-line;width:max-content;max-width:260px;pointer-events:none;box-shadow:0 4px 12px rgba(16,24,40,0.25)}
+.sechead:focus-visible{outline:3px solid #EAAA08 !important;outline-offset:2px}
+.bar:focus-visible,.dot:focus-visible,.tick:focus-visible,.chip:focus-visible,.sechead:focus-visible,.linkbtn:focus-visible,.tagbtn:focus-visible,.pick:focus-visible{outline:3px solid #101828;outline-offset:2px}
+.form{margin-top:12px;border:1.5px dashed #667085;border-radius:12px;padding:14px 16px;background:#F9FAFB;display:flex;flex-direction:column;gap:12px}
+.frow{display:flex;flex-wrap:wrap;gap:12px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:#344054;min-width:0}
+.frow .fld{flex:1 1 180px}
+.fld input,.fld select,.fld textarea{font-family:inherit;font-size:14px;font-weight:400;color:#101828;border:1px solid #D0D5DD;border-radius:8px;padding:9px 10px;background:#fff;min-height:40px;box-sizing:border-box;width:100%}
+.fld textarea{min-height:60px;resize:vertical}
+.tag{font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.tagbtn{font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;cursor:pointer;font-family:inherit}
+.rv{font-size:11px;font-weight:700;border-radius:10px;padding:2px 8px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.val{position:absolute;font-size:10px;font-weight:600;color:#854A0E;transform:translateX(-50%);pointer-events:none;white-space:nowrap}
+.rowlbl{width:190px;flex:none;display:flex;flex-direction:column;gap:3px;padding:6px 10px 6px 0;box-sizing:border-box}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:#444CE7;text-decoration:underline;cursor:pointer;text-align:left}
+.box{border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+.grphead{font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#475467;padding:10px 0 2px}
+.pick{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fff;border:1px solid #EAECF0;border-radius:8px;padding:7px 10px;font-size:13px;cursor:pointer;min-height:38px;font-family:inherit;color:#101828}
+.tabs{display:flex;gap:4px;background:#F2F4F7;border-radius:24px;padding:4px;width:max-content}
+.tab{border:0;border-radius:20px;padding:10px 18px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+.mswitch,.mback{display:none !important}
+@media (min-width: 901px){.rcol{position:sticky;top:12px;align-self:flex-start;max-height:calc(100vh - 24px);overflow-y:auto}}
+.tblmin{min-width:760px}
+@media (max-width: 900px){
+.tlscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tlrow{min-width:620px}
+.tblmin{min-width:0}
+.tlscroll [role=dialog]{position:sticky;left:0}
+.rowlbl,.axlbl{width:130px !important}
+.mswitch{display:flex !important}
+.mback{display:inline-flex !important}
+.pv[data-mtab="meds"] .lcol,.pv[data-mtab="meds"] .tlctl{display:none !important}
+.pv[data-mtab="timeline"] .rcol{display:none !important}
+.tabs{width:auto;max-width:100%}
+.tab{padding:9px 12px;font-size:14px}
+}
