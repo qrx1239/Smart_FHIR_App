@@ -11,7 +11,7 @@
   };
   node('record-signout').addEventListener('click', window.HTT_SIGN_OUT);
   async function mount() {
-    const response = await fetch('./assets/app-template.json?v=d802834a099f');
+    const response = await fetch('./assets/app-template.json?v=844776a8967b');
     if (!response.ok) throw new Error('The timeline could not be loaded.');
     const tree = await response.json();
     window.HTT_MOUNT(tree);
