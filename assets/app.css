@@ -59,8 +59,11 @@ button{font-family:inherit}
 .condition-controls button:focus-visible,.condition-controls input:focus-visible{outline:3px solid #1849a9;outline-offset:3px}
 .test-picker{max-width:680px;padding:14px;border:1px solid #d0d5dd;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:12px}
 .test-picker-toggle{max-width:100%;flex-wrap:wrap;text-align:left}
-.test-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;color:#1d2939}
-.test-picker-heading .linkbtn{font-size:12px;min-height:36px;white-space:nowrap}
+.test-picker-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px;color:#1d2939}
+.test-picker-done{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid #067647;border-radius:8px;background:#067647;color:#fff;font:inherit;font-size:14px;font-weight:700;line-height:1.3;white-space:nowrap;cursor:pointer;box-shadow:0 1px 2px rgb(16 24 40 / 12%);flex:none}
+.test-picker-done:hover{background:#085d3a;border-color:#085d3a}
+.test-picker-done:active{background:#074d31;border-color:#074d31}
+.test-picker-done svg{flex:none}
 .test-picker-help,.test-picker-summary{font-size:12px;line-height:1.5;color:#475467;margin:0}
 .test-picker-filters{display:flex;flex-wrap:wrap;gap:10px}
 .test-picker-filters label{display:flex;flex:1 1 180px;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#344054}
