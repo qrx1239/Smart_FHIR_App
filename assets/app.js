@@ -952,7 +952,7 @@ class Component extends DCLogic {
         }});
       return {query:current.query || '',group:current.group || 'all',categories:model.categories,
         selected:model.selected.map(row),hasSelected:model.selected.length>0,
-        selectedTitle:'Selected ('+model.selected.length+')',groups:model.sections.map(g=>({name:g.name,items:g.items.map(row)})),
+        selectedTitle:model.selectedTitle,groups:model.sections.map(g=>({name:g.name,items:g.items.map(row)})),
         summary:model.count+' available '+(current.group==='procedures'?(model.count===1?'procedure or study':'procedures and studies'):studies.length || imaging.length?(model.count===1?'test, measurement, procedure or study':'tests, measurements, procedures and studies'):(model.count===1?'test or measurement':'tests and measurements')),empty:model.empty,
         emptyText:!current.query && current.group==='procedures' && studies.length+imaging.length>0?'All procedures and studies are selected above. Uncheck one to remove it from this view.':'No available tests match. Try another name or test type. Selected tests stay above.',
         onQuery:e=>update({query:e.target.value}),onGroup:e=>update({group:e.target.value}),

@@ -34,3 +34,12 @@ test('procedures remain discoverable when selected and sort first for their cate
   assert.equal(model(items,[],{group:'procedures',query:'433236007'}).sections[0].items[0].key,'study:echo');
   assert.equal(model(items,[],{group:'laboratory'}).sections.some(g=>g.name==='Procedures & studies'),false);
 });
+
+test('selected heading identifies each type across filters without counting available results',()=>{
+ const items=[{key:'a',name:'A',category:'laboratory'},{key:'b',name:'B',category:'laboratory'},{key:'c',name:'C',category:'procedures'},{key:'d',name:'D',category:'vital-signs'}];
+ assert.equal(model(items,['a','b']).selectedTitle,'2 labs selected');
+ assert.equal(model(items,['c']).selectedTitle,'1 procedure or study selected');
+ assert.equal(model(items,['a','b','c'],{group:'procedures',query:'missing'}).selectedTitle,'2 labs · 1 procedure or study selected');
+ assert.equal(model(items,['a','b','c','d']).selectedTitle,'2 labs · 1 vital or measurement · 1 procedure or study selected');
+ assert.equal(model(items,[]).selectedTitle,'No tests selected');
+});

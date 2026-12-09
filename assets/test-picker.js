@@ -66,7 +66,12 @@
     }
     const selectedItems=sorted.filter(l=>chosen.has(l.key));
     if(group!=='all') selectedItems.sort((a,b)=>Number((b.category || 'other')===group)-Number((a.category || 'other')===group));
-    return {selected:selectedItems,sections,
+    const selectedTypes={laboratory:['lab','labs'],'vital-signs':['vital or measurement','vitals and measurements'],survey:['questionnaire','questionnaires'],procedures:['procedure or study','procedures and studies'],other:['other measurement','other measurements']};
+    const selectedSummary=Object.entries(selectedTypes).map(([id,labels])=>{
+      const count=selectedItems.filter(l=>(selectedTypes[l.category]?l.category:'other')===id).length;
+      return count ? count+' '+labels[count===1?0:1] : '';
+    }).filter(Boolean).join(' · ');
+    return {selected:selectedItems,selectedTitle:selectedSummary ? selectedSummary+' selected' : 'No tests selected',sections,
       // Keep categories discoverable even when all of their items are selected.
       categories:[{id:'all',name:'All test types ('+sorted.length+')'}].concat(Object.entries(groups).map(([id,name])=>({id,name:name+' ('+sorted.filter(l=>(l.category || 'other')===id).length+')'})).filter(x=>x.id===group || !x.name.endsWith('(0)'))),
       count:matches.length,shown:matches.length,empty:matches.length===0};
