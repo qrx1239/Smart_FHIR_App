@@ -779,8 +779,10 @@ class Component extends DCLogic {
       const l = LABS.find((x) => x.key === k); if (!l) return null;
       const last = l.vals[l.vals.length - 1][2];
       const vis = l.vals.filter(([y, m]) => inR(MI(y, m)));
-      const lines = [l.hi, l.lo].filter((x) => x !== undefined);
+      const limits = window.HTT_TESTS.referenceLimits(l,vis.map(x=>x[2]).concat(last));
+      const lines = limits.map(x=>x.value);
       const nums = vis.map((x) => x[2]).concat(lines);
+      if (!nums.length) nums.push(last);
       let lo = Math.min.apply(null, nums), hi = Math.max.apply(null, nums);
       if (hi === lo) { hi += 1; lo -= 1; }
       const H = 40, TOP = 7, BOT = 7, yOf = (v) => Math.round((TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT)) * 10) / 10;
@@ -794,8 +796,8 @@ class Component extends DCLogic {
         return Object.assign(dotBase(id, left, 14, '#EAAA08', l.name + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + (outOf(l, v) ? 'Out of range (' + l.ref + ')' : (l.hi !== undefined || l.lo !== undefined ? 'In range (' + l.ref + ')' : 'Reference range not provided'))),
           { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, border: '1.5px solid #fff' });
       });
-      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: P ? (PLAB[l.key] || l.name) : l.name + ' (' + l.unit + ')', fullLabel:l.sourceName || l.name, color: '#101828', hasSub: true, sub: P ? 'Latest: ' + last + ' ' + l.unit + ' · Lab range: ' + l.ref : 'Latest ' + last + flagOf(l, last) + ' · ref ' + l.ref, subColor: outOf(l, last) ? '#B93815' : '#475467',
-        dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: lines.map((x) => ({ top: yOf(x) })), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
+      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: P ? (PLAB[l.key] || l.name) : l.name + ' (' + l.unit + ')', fullLabel:l.sourceName || l.name, color: '#101828', hasSub: true, sub: (P ? 'Latest: ' : 'Latest ') + last + (P ? '' : flagOf(l, last)) + (l.unit ? ' ' + l.unit : '') + (limits.length ? ' · ' + limits.map(x=>x.label).join(' · ') : ''), subColor: outOf(l, last) ? '#B93815' : '#475467',
+        dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: limits.map(x=>({top:yOf(x.value),label:x.label,title:x.title})), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
     };
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
     const medRow = (name, ctx, rel, extraSub, view) => {

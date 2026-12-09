@@ -67,7 +67,40 @@
       categories:[{id:'all',name:'All test types ('+remaining.length+')'}].concat(Object.entries(groups).map(([id,name])=>({id,name:name+' ('+remaining.filter(l=>(l.category || 'other')===id).length+')'})).filter(x=>x.id===group || !x.name.endsWith('(0)'))),
       count:matches.length,shown:matches.length,empty:matches.length===0};
   }
-  const api={category,model,shortName,shortenSeries};
+  // Directional display emphasis only, never a new reference interval or treatment target.
+  // Use recorded bounds; keep both sides for two-sided or unclassified tests.
+  // Clinical context: https://medlineplus.gov/lab-tests/creatinine-test/
+  // https://medlineplus.gov/lab-tests/natriuretic-peptide-tests-bnp-nt-probnp/
+  // https://www.kidney.org/kidney-topics/estimated-glomerular-filtration-rate-egfr
+  // https://www.heart.org/en/health-topics/heart-failure/diagnosing-heart-failure/ejection-fraction-heart-failure-measurement/
+  // https://medlineplus.gov/lab-tests/potassium-blood-test/
+  const upperCodes = new Set('2160-0 38483-4 30934-4 33762-6 71425-3'.split(' '));
+  const lowerCodes = new Set('33914-3 48642-3 48643-1 62238-1 98979-8 98980-6 77147-7 10230-1 8807-0'.split(' '));
+  function referenceLimits(lab,visibleValues=[]) {
+    const upper=Number.isFinite(lab.hi), lower=Number.isFinite(lab.lo);
+    if(!upper && !lower) return [];
+    const codes=(lab.concept?.coding || []).filter(c=>(c.system||'').replace(/^https:/,'http:').replace(/\/$/,'')==='http://loinc.org').map(c=>c.code);
+    const up=codes.some(c=>upperCodes.has(c)) || (!codes.length && ['cr','bnp'].includes(lab.key));
+    const down=codes.some(c=>lowerCodes.has(c)) || (!codes.length && ['egfr','lvef'].includes(lab.key));
+    // If the opposite bound is actually exceeded, do not hide that abnormality.
+    const values=visibleValues.filter(Number.isFinite);
+    const lowCrossed=lower && values.some(v=>v<lab.lo);
+    const highCrossed=upper && values.some(v=>v>lab.hi);
+    const wantUpper=upper && (!lower || !down || up || highCrossed);
+    const wantLower=lower && (!upper || !up || down || lowCrossed);
+    const goal=/\b(?:goal|target|castrate)\b/i.test(lab.ref||'') && !lab.concept;
+    const make=(side,value)=>{
+      const isUpper=side==='upper';
+      const label=goal?'Goal '+(isUpper?'≤':'≥')+' '+value:(isUpper?'ULN ':'LLN ')+value;
+      const title=(goal?'Demo goal boundary':isUpper?'Upper reference limit':'Lower reference limit')+': '+value+(lab.unit?' '+lab.unit:'');
+      return {value,side,label,title};
+    };
+    return [...(wantLower?[make('lower',lab.lo)]:[]),...(wantUpper?[make('upper',lab.hi)]:[])];
+  }
+  function compactReference(lab,visibleValues=[]) {
+    return referenceLimits(lab,visibleValues).map(x=>x.label).join(' · ');
+  }
+  const api={category,model,shortName,shortenSeries,referenceLimits,compactReference};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.HTT_TESTS=api;
 })(typeof window==='undefined'?globalThis:window);
