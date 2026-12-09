@@ -1258,8 +1258,11 @@ class Component extends DCLogic {
         statusBtns: ep ? ep.statusBtns : [], showStop: !!(ep && ep.showStop), saveEdit: ep ? () => { ep.save(); this.setState({ confPop: null }); } : null, cancelEdit: () => this.setState({ editPop: null }), canUndo: !!(ep && ep.canUndo), undo: ep ? ep.undo : null,
         who: P ? pname : byLabel + ' (verified at med rec)' };
     };
-    const curNames = MEDORDER.filter(isCurrent).sort((a, b) => a.localeCompare(b));
-    const pastNames = MEDORDER.filter((n) => !isCurrent(n)).sort((a, b) => a.localeCompare(b));
+    // Sort by the medicine name, ignoring a leading release duration such as 24 HR.
+    const medicineSortName=n=>n.replace(/^\s*\d+(?:[.,]\d+)?\s*(?:hr|hours?|days?|weeks?)\b\s*/i,'').trim();
+    const alphabeticMedicines=(a,b)=>medicineSortName(a).localeCompare(medicineSortName(b),'en',{sensitivity:'base',numeric:true}) || a.localeCompare(b,'en',{sensitivity:'base',numeric:true});
+    const curNames = MEDORDER.filter(isCurrent).sort(alphabeticMedicines);
+    const pastNames = MEDORDER.filter((n) => !isCurrent(n)).sort(alphabeticMedicines);
     const MQ = (st.medQ || '').trim().toLowerCase(), curHit = MQ ? curNames.filter((n) => n.toLowerCase().indexOf(MQ) >= 0) : curNames, curLim = !MQ && !st.medAll ? curHit.slice(0, 5) : curHit;
     const medItems = [{ isHead: true, isMed: false, isToggle: false, label: (window.HTT_RECORD ? 'Active medication orders (' : (P ? 'Current medicines (' : 'Current medications (')) + curNames.length + ')' }].concat(curLim.map(mkItem).map((x) => P ? Object.assign({}, x, { statusText: x.statusText.replace('Needs your review', 'Needs review').replace('Confirmed by you', 'Confirmed'), pres: presNow(x.name), chev: '›' }) : Object.assign({}, x, { pres: presNow(x.name), chev: '›' })))
       .concat(pastNames.length ? [{ isToggle: true, isMed: false, isHead: false }] : []).concat(st.showPast ? pastNames.map(mkItem) : []);

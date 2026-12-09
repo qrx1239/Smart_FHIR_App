@@ -267,3 +267,18 @@ test('hospital medicines stay out of default tables, current list and share whil
   assert.match(w.document.getElementById('sidecard').textContent,/source status: active/);
   assert.deepEqual(errors,[]);dom.window.close();
 });
+test('medicine cards and share preview sort by name rather than release-duration prefixes',async()=>{
+  const names=['24 HR metoprolol succinate 100 MG Extended Release Oral Tablet','Bupropion XL','aspirin 81 MG Oral Tablet','atorvastatin 40 MG Oral Tablet','Carvedilol'];
+  const requests=names.map((name,i)=>({...input.MedicationRequest[0],id:'alphabet-'+i,medicationCodeableConcept:{text:name}}));
+  requests.push(...['Zolpidem','24 HR diltiazem','Acyclovir'].map((name,i)=>({...input.MedicationRequest[0],id:'past-alphabet-'+i,status:'completed',medicationCodeableConcept:{text:name}})));
+  const {dom,w,errors}=await open({data:{...input,MedicationRequest:requests}});
+  const current=['aspirin 81 MG Oral Tablet','atorvastatin 40 MG Oral Tablet','Bupropion XL','Carvedilol','24 HR metoprolol succinate 100 MG Extended Release Oral Tablet'];
+  assert.deepEqual([...w.document.querySelectorAll('#sidecard .medication-name')].map(x=>x.textContent),current);
+  button(w,'Share my health information').click();await settle();
+  const text=w.document.querySelector('[data-share-kind="meds"]').textContent;
+  for(let i=1;i<current.length;i++) assert(text.indexOf(current[i-1])<text.indexOf(current[i]));
+  button(w,'Close ✕').click();await settle();
+  [...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('Show treatment and medication history')).click();await settle();
+  assert.deepEqual([...w.document.querySelectorAll('#sidecard .medication-name')].map(x=>x.textContent),current.concat(['Acyclovir','24 HR diltiazem','Zolpidem']));
+  assert.deepEqual(errors,[]);dom.window.close();
+});
