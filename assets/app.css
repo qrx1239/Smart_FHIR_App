@@ -175,3 +175,8 @@ button{font-family:inherit}
 .sidescroll [data-med-review]{max-height:min(650px,calc(72vh - 24px),var(--review-pane-height,72vh))}
 @supports (height:100dvh){.sidescroll [data-med-review]{max-height:min(650px,calc(72vh - 24px),calc(100dvh - 32px),var(--review-pane-height,72vh))}}
 [data-review-reason]{scroll-margin-block:8px}
+
+/* Clinician-first presentation mode; no authorization role changes. */
+.clinical-view-switch{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:8px 12px;border:1px solid #EAECF0;border-radius:12px;background:#fff}
+.clinical-view-controls{display:flex;gap:6px;flex-wrap:wrap}.clinical-view-controls button{font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:7px 12px;min-height:36px;cursor:pointer}.clinical-view-controls button:focus-visible{outline:2px solid #1849A9;outline-offset:2px}
+.clinical-view-explainer,.clinical-review-empty{font-size:12px;line-height:1.5;color:#475467}.clinical-review-empty:empty{display:none}
