@@ -25,3 +25,12 @@ test('categories come from the source category and unknown namespaces stay in Ot
   assert.equal(category({category:[{coding:[{system:'http://example.org/categories',code:'vital-signs'}]}]}),'other');
   assert.equal(category({}),'other');
 });
+test('procedures remain discoverable when selected and sort first for their category',()=>{
+  const procedure={key:'study:echo',name:'Echocardiogram',category:'procedures',sourceName:'Transthoracic echocardiography',code:'433236007'};
+  const items=labs.concat(procedure),selected=['test-0','study:echo'];
+  const m=model(items,selected,{group:'procedures'});
+  assert(m.categories.some(c=>c.id==='procedures' && c.name==='Procedures & studies (1)'));
+  assert.equal(m.selected[0].key,'study:echo');assert.equal(m.selected.length,2);assert.equal(m.count,0);
+  assert.equal(model(items,[],{group:'procedures',query:'433236007'}).sections[0].items[0].key,'study:echo');
+  assert.equal(model(items,[],{group:'laboratory'}).sections.some(g=>g.name==='Procedures & studies'),false);
+});

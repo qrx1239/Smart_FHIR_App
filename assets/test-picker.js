@@ -1,9 +1,10 @@
-/* Display groups follow FHIR Observation.category. No tests or clinical links are inferred.
+/* Measurement display groups follow FHIR Observation.category; procedures/studies use a separate display group.
+ * No tests or clinical links are inferred.
  * https://hl7.org/fhir/R4/valueset-observation-category.html
  */
 (function(root) {
   'use strict';
-  const groups = {laboratory:'Lab tests','vital-signs':'Vitals and measurements',survey:'Questionnaires',other:'Other measurements'};
+  const groups = {laboratory:'Lab tests','vital-signs':'Vitals and measurements',survey:'Questionnaires',procedures:'Procedures & studies',other:'Other measurements'};
   function category(resource) {
     const codes=(resource.category || []).flatMap(c=>c.coding || []).filter(c=>!c.system || c.system.replace(/^https:/,'http:').replace(/\/$/,'')==='http://terminology.hl7.org/CodeSystem/observation-category').map(c=>c.code);
     return ['laboratory','vital-signs','survey'].find(c=>codes.includes(c)) || 'other';
@@ -63,8 +64,11 @@
       const items=matches.filter(l=>(l.category || 'other')===id);
       if(items.length) sections.push({name,items});
     }
-    return {selected:sorted.filter(l=>chosen.has(l.key)),sections,
-      categories:[{id:'all',name:'All test types ('+remaining.length+')'}].concat(Object.entries(groups).map(([id,name])=>({id,name:name+' ('+remaining.filter(l=>(l.category || 'other')===id).length+')'})).filter(x=>x.id===group || !x.name.endsWith('(0)'))),
+    const selectedItems=sorted.filter(l=>chosen.has(l.key));
+    if(group!=='all') selectedItems.sort((a,b)=>Number((b.category || 'other')===group)-Number((a.category || 'other')===group));
+    return {selected:selectedItems,sections,
+      // Keep categories discoverable even when all of their items are selected.
+      categories:[{id:'all',name:'All test types ('+sorted.length+')'}].concat(Object.entries(groups).map(([id,name])=>({id,name:name+' ('+sorted.filter(l=>(l.category || 'other')===id).length+')'})).filter(x=>x.id===group || !x.name.endsWith('(0)'))),
       count:matches.length,shown:matches.length,empty:matches.length===0};
   }
   // Directional display emphasis only, never a new reference interval or treatment target.
