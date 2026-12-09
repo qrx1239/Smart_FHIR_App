@@ -64,17 +64,16 @@
       const items=matches.filter(l=>(l.category || 'other')===id);
       if(items.length) sections.push({name,items});
     }
-    const selectedItems=sorted.filter(l=>chosen.has(l.key));
-    if(group!=='all') selectedItems.sort((a,b)=>Number((b.category || 'other')===group)-Number((a.category || 'other')===group));
-    const selectedTypes={laboratory:['lab','labs'],'vital-signs':['vital or measurement','vitals and measurements'],survey:['questionnaire','questionnaires'],procedures:['procedure or study','procedures and studies'],other:['other measurement','other measurements']};
+    const selectedItems=sorted.filter(l=>chosen.has(l.key) && (group==='all' || (l.category || 'other')===group));
+    const selectedTypes={laboratory:['lab result','lab results'],'vital-signs':['vital or measurement','vitals and measurements'],survey:['questionnaire','questionnaires'],procedures:['procedure or study','procedures and studies'],other:['other measurement','other measurements']};
     const selectedSummary=Object.entries(selectedTypes).map(([id,labels])=>{
       const count=selectedItems.filter(l=>(selectedTypes[l.category]?l.category:'other')===id).length;
       return count ? count+' '+labels[count===1?0:1] : '';
     }).filter(Boolean).join(' · ');
-    return {selected:selectedItems,selectedTitle:selectedSummary ? selectedSummary+' selected' : 'No tests selected',sections,
+    return {selected:selectedItems,selectedTitle:selectedSummary ? selectedSummary+' selected' : group==='all' ? 'No items selected' : '0 '+(selectedTypes[group] || selectedTypes.other)[1]+' selected',sections,
       // Keep categories discoverable even when all of their items are selected.
       categories:[{id:'all',name:'All test types ('+sorted.length+')'}].concat(Object.entries(groups).map(([id,name])=>({id,name:name+' ('+sorted.filter(l=>(l.category || 'other')===id).length+')'})).filter(x=>x.id===group || !x.name.endsWith('(0)'))),
-      count:matches.length,shown:matches.length,empty:matches.length===0};
+      count:matches.length,availableTitle:matches.length+' available '+(group==='all'?'items':(selectedTypes[group] || selectedTypes.other)[matches.length===1?0:1]),shown:matches.length,empty:matches.length===0};
   }
   // Directional display emphasis only, never a new reference interval or treatment target.
   // Use recorded bounds; keep both sides for two-sided or unclassified tests.

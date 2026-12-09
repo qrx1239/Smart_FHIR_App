@@ -189,3 +189,6 @@ button{font-family:inherit}
 .row-remove-view::before{content:'';position:absolute;inset:-6px}
 .row-remove-view:hover{background:#FEE4E2;border-color:#D92D20}
 .row-remove-view:focus-visible{outline:2px solid #B42318;outline-offset:2px}
+
+.test-picker-toggle:hover{filter:brightness(.94)}
+.test-picker-toggle:focus-visible{outline:2px solid #0F766E;outline-offset:2px}

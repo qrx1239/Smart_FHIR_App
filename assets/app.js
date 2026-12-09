@@ -951,10 +951,10 @@ class Component extends DCLogic {
             manualTests:Object.assign({},this.state.manualTests,{[pid]:Object.assign({},(this.state.manualTests || {})[pid],{[key]:Object.assign({},((this.state.manualTests || {})[pid] || {})[key],{[l.key]:true})})})});
         }});
       return {query:current.query || '',group:current.group || 'all',categories:model.categories,
-        selected:model.selected.map(row),hasSelected:model.selected.length>0,
+        selected:model.selected.map(row),hasSelected:true,
         selectedTitle:model.selectedTitle,groups:model.sections.map(g=>({name:g.name,items:g.items.map(row)})),
-        summary:model.count+' available '+(current.group==='procedures'?(model.count===1?'procedure or study':'procedures and studies'):studies.length || imaging.length?(model.count===1?'test, measurement, procedure or study':'tests, measurements, procedures and studies'):(model.count===1?'test or measurement':'tests and measurements')),empty:model.empty,
-        emptyText:!current.query && current.group==='procedures' && studies.length+imaging.length>0?'All procedures and studies are selected above. Uncheck one to remove it from this view.':'No available tests match. Try another name or test type. Selected tests stay above.',
+        summary:model.availableTitle,empty:model.empty,
+        emptyText:!current.query && model.selected.length>0?'No more available items in this category. Uncheck a selected item to remove it from this view.':'No available items match. Try another name or category.',
         onQuery:e=>update({query:e.target.value}),onGroup:e=>update({group:e.target.value}),
         close:()=>this.setState({chipOpen:Object.assign({},this.state.chipOpen,{[pid]:Object.assign({},(this.state.chipOpen || {})[pid],{[key]:false})})})};
     };
@@ -1696,7 +1696,7 @@ class Component extends DCLogic {
       resetConditionChoices: () => { const prefs=Object.assign({},this.state.conditionPrefs,{[pid]:{}}); persistConditionPrefs(prefs); this.setState({conditionPrefs:prefs,conditionMode:'main'}); },
       conditionEmpty: visibleConditions.length === 0,
       conditionEmptyText: conditionOptions.length ? 'No common ongoing diagnoses are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
-      tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests and measurements'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose tests and measurements to add test results to a condition’s timeline. This changes your view only.' : 'To get you started, we’ve added a few lab tests related to each condition. You can change them anytime.',
+      tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests, measurements & procedures'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose tests, measurements & procedures to add test results to a condition’s timeline. This changes your view only.' : 'To get you started, we’ve added a few lab tests related to each condition. You can change them anytime.',
           howBars: 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
           legVisit: 'Visit', legDx: 'Recorded condition', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
           footTitle: 'Connected records', footLinked: 'sources linked', footExp: 'needs sign-in', footNote: 'Records may be incomplete or incorrect. Review them with your care team.', footBtn: 'Manage connections',
