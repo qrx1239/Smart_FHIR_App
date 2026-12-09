@@ -542,9 +542,11 @@ class Component extends DCLogic {
       const id = 'dose-entry-' + (ctx + '-' + name).replace(/[^A-Za-z0-9_-]/g, '-');
       const update = patch => this.setState({pe:Object.assign({},this.state.pe,patch),peErr:''});
       const normalize = () => update(doseEntry.normalize(this.state.pe));
-      return { show: true, aria: 'Update ' + name, name, pname: who, original: origOf(M),
+      const original = origOf(M);
+      return { show: true, aria: 'Review ' + name, name, pname: who, original,
+        recordPreview:original.split(' · ')[0], statusRadioName:id+'-current-use',
         needsDoseInfo:pe.status === 'active' && !!doseEntry.validate(pe), requireDose:pe.status === 'active',
-        saveLabel:pe.status === 'active' ? 'Save and confirm' : 'Save',
+        saveLabel:'Save & complete review',
         doseOptions, hasDoseOptions: doseOptions.length > 0,
         amountListId: id + '-amounts', unitListId: id + '-units', frequencyListId: id + '-frequencies',
         amountOptions:[...new Set(doseOptions.map(x=>x.amount))].map(value=>({value})),
@@ -553,11 +555,10 @@ class Component extends DCLogic {
         chooseDose:e=>{const option=doseOptions.find(x=>x.value===e.target.value);if(option) update({amount:option.amount,unit:option.unit});},
         onAmount:e=>update({amount:e.target.value}), onUnit:e=>update({unit:e.target.value}),
         onFrequency:e=>update({frequency:e.target.value}), onDirections:e=>update({directions:e.target.value}), normalize,
-        title: P ? 'Tell us how you take ' + name : 'Update med history: ' + name,
-        intro: P ? 'Your records say: ' + origOf(M) + '. Tell us what’s different. This doesn’t change your prescription or your medical record. Your answer is saved next to the record, so your care team sees both.' : 'From the record: ' + origOf(M) + '. Record what the patient actually takes. This is med history, not an order. The original record stays the same and both are shown. To start, stop or change a prescription, use the EHR.',
+        title: P ? 'Review medication' : 'Review medication history',
+        intro: window.HTT_RECORD ? 'Updates stay in this session only.' : 'Updates do not change the original record.',
         statusQ: P ? 'Are you taking it?' : 'Is the patient taking it?', undoLbl: P ? 'Remove my update' : 'Remove this update',
-        statusBtns: [['active', 'Yes, taking'], ['stopped', 'No, not taking']].map(([v, label]) => ({ label, pressed: String(pe.status === v), pick: () => this.setState({ pe: Object.assign({}, this.state.pe, { status: v }), peErr: '' }),
-          style: pe.status === v ? (v === 'active' ? 'background:#079455;color:#fff;border-color:#079455' : 'background:#B42318;color:#fff;border-color:#B42318') : 'background:#fff;color:#101828' })),
+        statusBtns: [['active', 'Taking'], ['stopped', 'Not taking']].map(([v, label]) => ({ value:v,label,checked:pe.status===v,pressed:String(pe.status===v),pick:()=>this.setState({pe:Object.assign({},this.state.pe,{status:v}),peErr:''}) })),
         showStop: pe.status === 'stopped', hasErr: !!st.peErr, err: st.peErr, canUndo: has,
         close: () => this.setState({ editPop: null, peErr: '' }),
         undo: () => { const np = Object.assign({}, this.state.pedit[pid]); delete np[name]; this.setState({ pedit: Object.assign({}, this.state.pedit, { [pid]: np }), editPop: null }); },
@@ -569,7 +570,7 @@ class Component extends DCLogic {
           const when = stamp(), entry = { dose: doseEntry.format(dosage), dosage, status: E.status, start: E.start, stop: E.status === 'stopped' ? E.stop : '', by: who, when };
           this.setState({ pedit: Object.assign({}, this.state.pedit, { [pid]: Object.assign({}, this.state.pedit[pid], { [name]: entry }) }),
             conf: Object.assign({}, this.state.conf, { [pid]: Object.assign({}, this.state.conf[pid], { [name]: E.status === 'active' ? { status: 'yes', by: who, when, via: 'tap' } : { status: 'no', by: who, when, via: 'tap', detail: '' } }) }),
-            editPop: null, peErr: '' }); } };
+            editPop: null, confPop:null, peErr: '' }); } };
     };
     const OUTC = [['Confirmed, no change needed', 'Looks right, no change needed'], ['Corrected in this app only', 'Fixed it in this app only'], ['Correction sent to the original record', 'Sent a correction to the original record'], ['Explained to patient, resolved', 'Talked with the patient, resolved'], ['Still open, needs follow-up', 'Still needs follow-up']];
     const recordReview = (rid, response, outcome) => { const stillOpen = outcome.indexOf('Still open') === 0;
