@@ -184,13 +184,13 @@ test('common diagnosis view removes the sparse acute and BMI cards shown in the 
   assert.match(cardNames(w).join(' '),/Body mass index/);assert.match(cardNames(w).join(' '),/Sepsis/);
   assert.deepEqual(errors,[]);dom.window.close();
 });
-test('searchable test picker pages a large record and keeps selected results visible across filters',async()=>{
+test('test picker shows every available result for scrolling and keeps selected results visible across filters',async()=>{
   const many=Array.from({length:35},(_,i)=>({...input.Observation[0],id:'test-'+i,code:{text:'Test '+String(i).padStart(2,'0'),coding:[{system:'http://example.org/tests',code:'test-code-'+i}]},category:[{coding:[{system:'http://terminology.hl7.org/CodeSystem/observation-category',code:i%2?'laboratory':'vital-signs'}]}]}));
   const {dom,w,errors}=await open({data:{...input,Observation:many}});
-  const card=w.document.querySelector('[id^="card-"]');[...card.querySelectorAll('button')].find(b=>b.textContent.includes('Choose what to show')).click();await settle();
-  let picker=card.querySelector('.test-picker');assert(picker);assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,10);
-  [...picker.querySelectorAll('button')].find(b=>b.textContent==='Show 10 more tests').click();await settle();
-  assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,20);
+  const card=w.document.querySelector('[id^="card-"]');[...card.querySelectorAll('button')].find(b=>b.textContent.includes('Choose tests and measurements')).click();await settle();
+  let picker=card.querySelector('.test-picker');assert(picker);assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,35);
+  assert.equal([...picker.querySelectorAll('button')].some(b=>b.textContent.includes('Show 10 more')),false);
+  assert.match(picker.querySelector('.test-picker-summary').textContent,/35 available tests and measurements/);
   const search=picker.querySelector('input[type="search"]');search.value='Test 34';search.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
   assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,1);
   let box=picker.querySelector('.test-picker-results input[type="checkbox"]');box.checked=true;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
@@ -198,7 +198,7 @@ test('searchable test picker pages a large record and keeps selected results vis
   search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
   const type=picker.querySelector('select');type.value='laboratory';type.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
   assert.match(picker.querySelector('.test-picker-selected').textContent,/Test 34/);
-  assert(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length<=10);
+  assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,17);
   box=picker.querySelector('.test-picker-selected input');box.checked=false;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
   assert.equal(picker.querySelector('.test-picker-selected'),null);
   [...picker.querySelectorAll('button')].find(b=>b.textContent==='Done choosing tests').click();await settle();assert.equal(card.querySelector('.test-picker'),null);

@@ -860,9 +860,9 @@ class Component extends DCLogic {
       return {query:current.query || '',group:current.group || 'all',categories:model.categories,
         selected:model.selected.map(row),hasSelected:model.selected.length>0,
         selectedTitle:'Selected ('+model.selected.length+')',groups:model.sections.map(g=>({name:g.name,items:g.items.map(row)})),
-        summary:'Showing '+model.shown+' of '+model.count+' available tests',empty:model.empty,more:model.more,
-        onQuery:e=>update({query:e.target.value,limit:10}),onGroup:e=>update({group:e.target.value,limit:10}),
-        showMore:()=>update({limit:(current.limit || 10)+10}),close:()=>this.setState({chipOpen:Object.assign({},this.state.chipOpen,{[pid]:Object.assign({},(this.state.chipOpen || {})[pid],{[key]:false})})})};
+        summary:model.count+' available '+(model.count===1?'test or measurement':'tests and measurements'),empty:model.empty,
+        onQuery:e=>update({query:e.target.value}),onGroup:e=>update({group:e.target.value}),
+        close:()=>this.setState({chipOpen:Object.assign({},this.state.chipOpen,{[pid]:Object.assign({},(this.state.chipOpen || {})[pid],{[key]:false})})})};
     };
     const setPid = (field, val) => Object.assign({}, this.state[field], { [pid]: val });
     const itemLabel = (key) => { const [t, ...r] = key.split(':'); const v = r.join(':');
@@ -1579,7 +1579,7 @@ class Component extends DCLogic {
       resetConditionChoices: () => { const prefs=Object.assign({},this.state.conditionPrefs,{[pid]:{}}); persistConditionPrefs(prefs); this.setState({conditionPrefs:prefs,conditionMode:'main'}); },
       conditionEmpty: visibleConditions.length === 0,
       conditionEmptyText: conditionOptions.length ? 'No common ongoing diagnoses are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
-      tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose what to show'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose what to show to add test results to a condition’s timeline. This changes your view only.' : 'To get you started, we’ve added a few lab tests related to each condition. You can change them anytime.',
+      tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests and measurements'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose tests and measurements to add test results to a condition’s timeline. This changes your view only.' : 'To get you started, we’ve added a few lab tests related to each condition. You can change them anytime.',
           howBars: 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
           legVisit: 'Visit', legDx: 'Recorded condition', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
           footTitle: 'Connected records', footLinked: 'sources linked', footExp: 'needs sign-in', footNote: 'Records may be incomplete or incorrect. Review them with your care team.', footBtn: 'Manage connections',

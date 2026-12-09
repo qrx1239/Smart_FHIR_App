@@ -1,12 +1,13 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {model,category}=require('../assets/test-picker.js');
 const labs=Array.from({length:35},(_,i)=>({key:'test-'+i,name:'Test '+String(i).padStart(2,'0'),code:'code-'+i,unit:i%2?'mg/dL':'mmHg',category:i%2?'laboratory':'vital-signs',ref:'Not supplied',vals:[[2025,1,i]]}));
-test('large result lists are paged without changing or dropping source results',()=>{
-  const before=JSON.stringify(labs),first=model(labs),more=model(labs,[],{limit:20});
-  assert.equal(first.shown,10);assert.equal(first.count,35);assert.equal(first.more,true);assert.equal(more.shown,20);
-  assert.equal(model(labs,[],{limit:50}).shown,35);assert.equal(JSON.stringify(labs),before);
+test('all available tests are included in the scrollable list without changing source results',()=>{
+  const before=JSON.stringify(labs),full=model(labs);
+  assert.equal(full.shown,35);assert.equal(full.count,35);
+  assert.deepEqual(full.sections.flatMap(g=>g.items).map(x=>x.key).sort(),labs.map(x=>x.key).sort());
+  assert.equal(model(labs,[],{limit:10}).shown,35);assert.equal(JSON.stringify(labs),before);
 });
-test('search reaches tests beyond the first page and supports source codes and units',()=>{
+test('search reaches every test and supports source codes and units',()=>{
   assert.equal(model(labs,[],{query:'test 34'}).sections[0].items[0].key,'test-34');
   assert.equal(model(labs,[],{query:'CODE-33'}).count,1);assert.equal(model(labs,[],{query:'mg/dl'}).count,17);
 });
