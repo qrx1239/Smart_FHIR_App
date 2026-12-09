@@ -1245,12 +1245,20 @@ class Component extends DCLogic {
       return { text: T('✓ Patient confirmed', '✓ Confirmed by you'), style: 'background:#ECFDF3;color:#067647;border:1px solid #ABEFC6', edge: '#079455', color: '#067647' }; };
     const doseOf = (n) => { const M = MEDS[n], PE0 = (st.pedit[pid] || {})[n]; if (PE0) return pfd(PE0.dose) || 'Dose not given'; const sg = M.segs.filter((g2) => g2[4] !== 'gap'); const l0 = sg[sg.length - 1]; return pfd((l0 && l0[3]) || M.sub); };
     const isCurrent = (n) => { const M=MEDS[n], PE0 = (st.pedit[pid] || {})[n]; return !M.historyOnly && (PE0 ? PE0.status === 'active' : (M.routineActive ?? M.active)); };
+    // Keep the source name as the identity; separate its product strength/form for typography only.
+    const medicationHeading = (source) => {
+      const duration=source.match(/^\s*\d+(?:[.,]\d+)?\s*(?:hr|hours?|days?|weeks?)\b\s*/i);
+      const name=duration ? source.slice(duration[0].length) : source;
+      const at=name.search(/\s+(?=\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\s*(?:mcg|mg|g|meq|mmol|units?|unt|iu|%)(?=\s|\/|$))/i);
+      return {displayName:(at>0 ? name.slice(0,at) : name).trim() || source,
+        productText:[at>0 ? name.slice(at).trim() : '',duration ? duration[0].trim() : ''].filter(Boolean).join(' · ')};
+    };
     const mkItem = (n) => {
       const open = st.confPop === 'list|' + n, stx = statusOf2(n);
       const cp = open ? confPopFor(n, 'list') : null, editing = st.editPop === 'list|' + n, ep = editing ? editPopFor(n, 'list') : null;
       const cpop = confPopFor(n, 'list'), epop = editPopFor(n, 'list');
-      const pi = peInfo(n);
-      return { isMed: true, isHead: false, isToggle: false, name: n, caFlagged: !P && !!FLG['med:' + n], caNoted: !P && !!(CAN['med:' + n] || []).length, dose: (MEDS[n].historyOnly ? MEDS[n].sub + ' · ' : '') + doseOf(n), pres: (() => { const pv = presNow(n); return /not listed/i.test(pv) ? pv : 'Prescribed by ' + pv; })(), peHas: pi.has && pi.differs, peNote: pi.has ? T('Patient reported', 'You reported') + (pi.when ? ' ' + pi.when : '') : '', recNote: pi.has ? T('From the record: ', 'From your records: ') + pi.recDose : '', statusText: stx.text, statusStyle: stx.style, edge: stx.edge, bg: open || editing ? '#F9FAFB' : '#fff', cpop, epop,
+      const pi = peInfo(n), heading = medicationHeading(n);
+      return { displayName:heading.displayName, productText:heading.productText, hasProduct:!!heading.productText, isMed: true, isHead: false, isToggle: false, name: n, caFlagged: !P && !!FLG['med:' + n], caNoted: !P && !!(CAN['med:' + n] || []).length, dose: (MEDS[n].historyOnly ? MEDS[n].sub + ' · ' : '') + doseOf(n), pres: (() => { const pv = presNow(n); return /not listed/i.test(pv) ? pv : 'Prescribed by ' + pv; })(), peHas: pi.has && pi.differs, peNote: pi.has ? T('Patient reported', 'You reported') + (pi.when ? ' ' + pi.when : '') : '', recNote: pi.has ? T('From the record: ', 'From your records: ') + pi.recDose : '', statusText: stx.text, statusStyle: stx.style, edge: stx.edge, bg: open || editing ? '#F9FAFB' : '#fff', cpop, epop,
         open: open || editing, openStr: String(open || editing),
         toggle: () => this.setState(open || editing ? { confPop: null, editPop: null } : { confPop: 'list|' + n, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '' }),
         q: P ? 'Do you take ' + n + '?' : 'Is the patient taking ' + n + '?', answers: cp ? cp.answers : [], askReason: !!(cp && cp.askReason), saveWhy: cp ? cp.saveWhy : null, close: () => this.setState({ confPop: null, editPop: null }),
