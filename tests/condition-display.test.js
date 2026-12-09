@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {classify,patientLabel}=require('../assets/condition-display.js');
+const {classify,patientLabel,shareableDiagnosis}=require('../assets/condition-display.js');
 const {mapRecord}=require('../assets/fhir-data.js');
 const {patient,input,subject}=require('./fixtures.js');
 const snomed=(id,code,name,clinical='active',extra={})=>({resourceType:'Condition',id,subject,
@@ -88,3 +88,23 @@ test('uncoded conditions and unmapped diagnoses are retained for selection',()=>
   assert(d.conds.filter(c=>!c.unassigned).every(c=>c.displayPolicy.main===false));
 });
 module.exports={fixture,employment,dental,hypertension};
+test('sharing excludes confirmed context, BMI findings, procedures and unknown codes',()=>{
+  for(const r of [employment,dental,snomed('bmi','162864005','BMI finding'),snomed('procedure','103697008','Dental referral'),snomed('unknown','not-mapped','Other concern')]) assert.equal(shareableDiagnosis([r]),false);
+  assert.equal(shareableDiagnosis([{...hypertension,resourceType:'Procedure'}]),false);
+});
+test('sharing includes confirmed medical diagnoses and preserves past diagnoses',()=>{
+  assert.equal(shareableDiagnosis([hypertension]),true);
+  assert.equal(shareableDiagnosis([snomed('mi','22298006','Myocardial infarction','resolved')]),true);
+});
+test('sharing does not turn provisional, missing or conflicting verification into a diagnosis',()=>{
+  const possible={...hypertension,verificationStatus:{coding:[{code:'provisional'}]}};
+  assert.equal(shareableDiagnosis([possible]),false);assert.equal(shareableDiagnosis([hypertension,possible]),false);
+  assert.equal(shareableDiagnosis([{...hypertension,verificationStatus:undefined}]),false);
+  assert.equal(shareableDiagnosis([{...hypertension,verificationStatus:{coding:[{system:'http://example.org/other-status',code:'confirmed'}]}}]),false);
+});
+test('ICD diagnosis sharing checks the namespace and excludes symptom and status codes',()=>{
+  const r=code=>({...hypertension,code:{coding:[{system:'http://hl7.org/fhir/sid/icd-10-cm',code}]}});
+  assert.equal(shareableDiagnosis([r('I10')]),true);assert.equal(shareableDiagnosis([r('E11.9')]),true);
+  assert.equal(shareableDiagnosis([r('Z56.0')]),false);assert.equal(shareableDiagnosis([r('R79.9')]),false);
+  assert.equal(shareableDiagnosis([{...r('I10'),code:{coding:[{system:'http://example.org/procedures',code:'I10'}]}}]),false);
+});

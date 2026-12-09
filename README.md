@@ -26,7 +26,7 @@ Select **Record availability** above the timeline to see the record counts and u
 | Procedure | Recorded procedures and source status |
 | DiagnosticReport | Reports in the results panel; reports categorized as imaging can also appear on the timeline |
 
-Medication markers indicate **order dates**, not confirmed use, dispensing, or a treatment start/stop interval. Undated records are retained without inventing a timeline date. Numeric results without supplied reference ranges are not labeled normal. Timeline positions are at month resolution.
+Medication markers indicate **order dates**, not confirmed use, dispensing, or a treatment start/stop interval. Undated records are retained without inventing a timeline date. Numeric results without supplied reference ranges are not labeled normal. Timeline positions are at month resolution. The initial date window is the same 60-month range as **Last 5 years**; older records remain available with **All time**.
 
 Requests are scoped to the selected patient and retrieve all result pages with the SMART client. Failed requests are listed separately. Unknown medication names and missing details are labeled as unavailable, rather than inferred. Display suggestions are kept separate from source-documented medication-condition relationships; a suggested placement never confirms the indication or current use.
 
@@ -55,6 +55,12 @@ The original medicine remains in the full medicine list and unassigned records. 
 **Choose what to show** now opens a searchable picker instead of a button for every test. Search by source name, code, unit or range; filter by source test category; select individual results with checkboxes. Categories follow [FHIR Observation.category](https://hl7.org/fhir/R4/valueset-observation-category.html): lab tests, vitals/measurements, questionnaires, and other measurements when no recognized category is supplied. The picker displays 10 available series initially and offers **Show 10 more tests**. Selected tests stay in a separate area while searching or filtering. Names with different units or reference ranges remain separate series, with those details shown in the picker. Scans retain their existing controls.
 
 Selection adds an existing test's history to that condition timeline immediately and can be reversed. It does not order tests or establish a clinical relationship. Picker search, filters, selections and manual additions are scoped to their patient/condition during the session; they do not alter source resources. Qualitative or undated results remain in the information panel rather than being turned into invented trend lines.
+
+## Diagnosis sharing preview
+
+The sharing dialog's **Diagnoses** section has a separate, strict filter. It includes source-confirmed coded medical diagnoses from a curated SNOMED CT set or supported ICD-10-CM disease/injury codes. It excludes procedures, general findings such as BMI, employment/social/status/history entries, selected dental context entries, provisional/unconfirmed/mixed-status records, unknown codes, and unverified manual additions. Known confirmed past diagnoses can still be included and are labeled **Past diagnosis** when every grouped source record is inactive, resolved, or in remission. The five-year timeline view does not remove older diagnoses from the sharing preview. Timeline display choices cannot promote an excluded finding into a shared diagnosis.
+
+The full source list remains available in Health conditions. This is a conservative starter terminology policy, not an exhaustive terminology service or an independent clinical verification. The medication section and other optional share categories keep their own controls. The timeline QR remains a labeled prototype illustration; this change filters its adjacent share preview. The original class summary's separate Patient/Observation Health Link exercise is unchanged.
 
 ## Prototype features
 

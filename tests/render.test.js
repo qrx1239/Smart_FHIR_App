@@ -215,3 +215,32 @@ test('existing medicine suggestions are labeled on each table and can be removed
   [...card.querySelectorAll('button')].find(b=>b.textContent==='Restore possible medicine matches').click();await settle();assert(card.querySelector('.medicine-match-badge'));
   assert.deepEqual(errors,[]);dom.window.close();
 });
+test('connected app opens on the Last 5 years preset while older records stay available',async()=>{
+  const {dom,w,errors}=await open();
+  const pressedFive=[...w.document.querySelectorAll('button')].find(b=>/Last 5 years|Last 5 yrs/.test(b.textContent)&&b.getAttribute('aria-pressed')==='true');
+  assert(pressedFive,'Last 5 years is selected immediately');
+  [...w.document.querySelectorAll('button')].find(b=>b.textContent.includes('Custom dates')).click();await settle();
+  const span=w.document.querySelectorAll('input[type="date"]');
+  const from=w.HTT_RECORD.maxMonth-59;
+  const expected=Math.floor(from/12)+'-'+String(from%12+1).padStart(2,'0')+'-01';
+  assert([...span].some(el=>el.value===expected));
+  const all=[...w.document.querySelectorAll('button')].find(b=>b.textContent.trim()==='All time');assert(all);all.click();await settle();
+  assert([...w.document.querySelectorAll('input[type="date"]')].some(el=>el.value===Math.floor(w.HTT_RECORD.minMonth/12)+'-01-01'));
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('shared diagnosis section excludes findings and context even when shown on the timeline',async()=>{
+  const c=(id,code,text,clinical='active',verification='confirmed')=>({...input.Condition[0],id,code:{text,coding:[{system:'http://snomed.info/sct',code}]},clinicalStatus:{coding:[{code:clinical}]},verificationStatus:{coding:[{code:verification}]}});
+  const data={...input,Condition:[...input.Condition,c('employment','160903007','Full-time employment (finding)'),c('bmi','162864005','Body mass index 30+ - obesity (finding)'),c('procedure','103697008','Patient referral for dental care (procedure)'),c('mi','22298006','Myocardial infarction (disorder)','resolved'),c('possible','59621000','Possible hypertension','active','provisional')]};
+  const {dom,w,errors}=await open({data});
+  button(w,'Show all recorded conditions').click();await settle();
+  assert.match(cardNames(w).join(' '),/employment/);
+  button(w,'Share my health information').click();await settle();
+  const dialog=w.document.querySelector('[role="dialog"]'),diagnoses=dialog.querySelector('[data-share-kind="conds"]');assert(diagnoses);
+  assert.match(diagnoses.textContent,/Type 2 diabetes/);assert.match(diagnoses.textContent,/Myocardial infarction/);assert.match(diagnoses.textContent,/Past diagnosis/);
+  assert.doesNotMatch(diagnoses.textContent,/employment|Body mass|referral|Possible hypertension/);
+  assert.match(dialog.querySelector('[data-share-kind="meds"]').textContent,/Example medicine A/);
+  const toggle=[...dialog.querySelectorAll('button')].find(b=>b.getAttribute('role')==='checkbox'&&b.textContent.includes('Diagnoses'));toggle.click();await settle();
+  assert.equal(dialog.querySelector('[data-share-kind="conds"]'),null);toggle.click();await settle();
+  assert.doesNotMatch(dialog.querySelector('[data-share-kind="conds"]').textContent,/employment|Body mass|referral/);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
