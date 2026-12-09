@@ -61,9 +61,10 @@ test('condition cards show dated suggested procedures and allow hiding them',()=
   assert(studyDetails.dLines.some(x=>x.k==='Recorded entries' && x.v==='1'));
   study.relPick();
   assert(app.renderVals().dLines.some(x=>x.k==='Grouping' && x.v==='Suggested association'));
-  const chip=card.chipGroups.find(g=>g.title==='Procedures & studies').chips[0];
-  assert.equal(chip.pressed,'true');chip.toggle();
+  assert(card.testPicker.categories.some(g=>g.id==='procedures' && g.name==='Procedures & studies (1)'));
+  const choice=card.testPicker.selected.find(g=>g.name==='Diabetic retinal examination');
+  assert.equal(choice.checked,true);choice.toggle({target:{checked:false}});
   assert(!getCard().rows.some(r=>r.label==='Diabetic retinal examination'));
-  getCard().chipGroups.find(g=>g.title==='Procedures & studies').chips[0].toggle();
+  getCard().testPicker.groups.find(g=>g.name==='Procedures & studies').items[0].toggle({target:{checked:true}});
   assert.equal(getCard().rows.find(r=>r.label==='Diabetic retinal examination').dots.length,1);
 });

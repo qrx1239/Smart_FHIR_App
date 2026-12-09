@@ -921,20 +921,40 @@ class Component extends DCLogic {
     };
     const testPickerFor = (key) => {
       const current=((st.testPicker || {})[pid] || {})[key] || {};
-      const chosen=lb[key] || [], chosenSet=new Set(chosen);
-      const model=window.HTT_TESTS.model(LABS,chosen,current);
+      const hidden=hiddenAll[key] || [];
+      const studies=(ALL.find(s=>s.key===key)?.suggestedStudies || []).map(g=>({
+        key:'study:'+g.key,name:g.label,category:'procedures',kind:'study',entries:g.entries,
+        sourceName:g.entries.map(e=>e.name).join(' '),code:g.entries.flatMap(e=>(e.concept?.coding || []).map(c=>c.code)).join(' ')
+      }));
+      const imaging=IMGTYPES.map(t=>({key:'imaging:'+t,name:t,category:'procedures',kind:'imaging',entries:idsOfType(t),imageType:t}));
+      const chosen=(lb[key] || []).filter(k=>!hidden.includes('lab:'+k))
+        .concat(studies.filter(g=>!hidden.includes(g.key)).map(g=>g.key))
+        .concat(imaging.filter(g=>(st.imgOn[pid] || {})[key+'|'+g.imageType] && !hidden.includes('imgt:'+g.imageType)).map(g=>g.key));
+      const chosenSet=new Set(chosen);
+      const model=window.HTT_TESTS.model(LABS.concat(studies,imaging),chosen,current);
       const update=patch=>this.setState({testPicker:Object.assign({},this.state.testPicker,{[pid]:Object.assign({},(this.state.testPicker || {})[pid],{[key]:Object.assign({},current,patch)})})});
-      const row=l=>({name:l.name,checked:chosenSet.has(l.key),aria:(l.sourceName || l.name)+' — '+(l.unit || 'unit not supplied')+' — '+(l.ref || 'range not supplied'),
+      const row=l=>l.category==='procedures'?{name:l.name,checked:chosenSet.has(l.key),aria:l.name+' — '+l.entries.length+' recorded '+(l.kind==='imaging'?(l.entries.length===1?'study':'studies'):(l.entries.length===1?'entry':'entries')),
+        detail:l.entries.length+' recorded '+(l.kind==='imaging'?(l.entries.length===1?'study':'studies'):(l.entries.length===1?'entry':'entries')),
+        toggle:e=>{
+          const on=e.target.checked,ref=l.kind==='imaging'?'imgt:'+l.imageType:l.key;
+          const currentHidden=this.state.hidden[pid] || {},prev=currentHidden[key] || [];
+          const patch={hidden:setPid('hidden',Object.assign({},currentHidden,{[key]:on || l.kind==='imaging'?prev.filter(k=>k!==ref):[...new Set(prev.concat(ref))]}))};
+          if(l.kind==='imaging') patch.imgOn=setPid('imgOn',Object.assign({},this.state.imgOn[pid],{[key+'|'+l.imageType]:on}));
+          this.setState(patch);
+        }
+      }:({name:l.name,checked:chosenSet.has(l.key),aria:(l.sourceName || l.name)+' — '+(l.unit || 'unit not supplied')+' — '+(l.ref || 'range not supplied'),
         detail:[l.unit,l.ref && l.ref!=='Not supplied'?'Range: '+l.ref:'',l.vals.length?l.vals.length+' recorded result'+(l.vals.length===1?'':'s'):''].filter(Boolean).join(' · '),
         toggle:e=>{
           const prev=this.state.labsBy[pid][key] || [], on=e.target.checked;
           this.setState({labsBy:Object.assign({},this.state.labsBy,{[pid]:Object.assign({},this.state.labsBy[pid],{[key]:on?[...new Set(prev.concat([l.key]))]:prev.filter(k=>k!==l.key)})}),
+            hidden:setPid('hidden',Object.assign({},this.state.hidden[pid],{[key]:(this.state.hidden[pid][key] || []).filter(k=>k!=='lab:'+l.key)})),
             manualTests:Object.assign({},this.state.manualTests,{[pid]:Object.assign({},(this.state.manualTests || {})[pid],{[key]:Object.assign({},((this.state.manualTests || {})[pid] || {})[key],{[l.key]:true})})})});
         }});
       return {query:current.query || '',group:current.group || 'all',categories:model.categories,
         selected:model.selected.map(row),hasSelected:model.selected.length>0,
         selectedTitle:'Selected ('+model.selected.length+')',groups:model.sections.map(g=>({name:g.name,items:g.items.map(row)})),
-        summary:model.count+' available '+(model.count===1?'test or measurement':'tests and measurements'),empty:model.empty,
+        summary:model.count+' available '+(current.group==='procedures'?(model.count===1?'procedure or study':'procedures and studies'):studies.length || imaging.length?(model.count===1?'test, measurement, procedure or study':'tests, measurements, procedures and studies'):(model.count===1?'test or measurement':'tests and measurements')),empty:model.empty,
+        emptyText:!current.query && current.group==='procedures' && studies.length+imaging.length>0?'All procedures and studies are selected above. Uncheck one to remove it from this view.':'No available tests match. Try another name or test type. Selected tests stay above.',
         onQuery:e=>update({query:e.target.value}),onGroup:e=>update({group:e.target.value}),
         close:()=>this.setState({chipOpen:Object.assign({},this.state.chipOpen,{[pid]:Object.assign({},(this.state.chipOpen || {})[pid],{[key]:false})})})};
     };
@@ -1072,14 +1092,7 @@ class Component extends DCLogic {
         revPill: 'ⓘ ' + openN + (P ? (openN === 1 ? ' item to review' : ' items to review') : (openN === 1 ? ' item needs review' : ' items need review')), ptLegend: true, hasOpen: openN > 0, openN, hasInrev: inrevN > 0, inrevN, caFlagged: !P && !!(FLG['cond:' + s.key] || FLG['dx:' + s.key]),
         expanded, expandedStr: String(expanded), chev: expanded ? '▾' : '▸',
         toggle: () => this.setState({ [openKey]: Object.assign({}, this.state[openKey], { [pid]: Object.assign({}, open, { [s.key]: !expanded }) }) }),
-        chipKey: s.key, showLabChips: true, hasTestGuide:expanded && !!s.testGuide?.length, testGuideText:(s.testGuide||[]).join(' · '), chipGroups: [{ title: T('Imaging', 'Scans'), color: '#475467', chips: IMGTYPES.map((t) => { const on = imgOnT(t), n = idsOfType(t).length; return { name: t + ' (' + n + ')', aria: (on ? 'Hide ' : 'Show ') + t, sign: on ? '✓' : '+', pressed: String(on),
-          style: on ? 'background:#475467;color:#fff;border-color:#344054;font-weight:700' : 'background:#F9FAFB;color:#344054;border-color:#D0D5DD',
-          toggle: () => this.setState({ imgOn: setPid('imgOn', Object.assign({}, this.state.imgOn[pid] || {}, { [s.key + '|' + t]: !on })) }) }; }) }].concat(conditionStudies.length?[{title:'Procedures & studies',color:'#475467',chips:conditionStudies.map(g=>{
-          const ref='study:'+g.key,on=!hid.includes(ref);
-          return {name:g.label+' ('+g.entries.length+')',aria:(on?'Hide ':'Show ')+g.label,sign:on?'✓':'+',pressed:String(on),
-            style:on?'background:#475467;color:#fff;border-color:#344054;font-weight:700':'background:#F9FAFB;color:#344054;border-color:#D0D5DD',
-            toggle:()=>this.setState({hidden:setPid('hidden',Object.assign({},hiddenAll,{[s.key]:on?[...new Set(hid.concat(ref))]:hid.filter(x=>x!==ref)}))})};
-        })}]:[]).filter((g) => g.chips.length), testPicker: testPickerFor(s.key), rows: displayRows,
+        chipKey: s.key, showLabChips: true, hasTestGuide:expanded && !!s.testGuide?.length, testGuideText:(s.testGuide||[]).join(' · '), testPicker: testPickerFor(s.key), rows: displayRows,
         emptyNote: { show: false, text: '' },
         isAdded: !!s.custom, addedTag: s.custom ? s.by + ' · ' + s.at : '', cardBorder: s.custom ? '2px dashed #667085' : s.unassigned ? '1.5px dashed #84ADFF' : '1.5px solid #528BFF',
         showFooter: true, canOpen: formFor !== s.key, medFormOpen: formFor === s.key && !P, patFormOpen: formFor === s.key && P, canRemove: !!s.custom && !P,

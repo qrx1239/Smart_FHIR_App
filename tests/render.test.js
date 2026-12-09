@@ -20,7 +20,7 @@ async function open({demo=false, data=input, fail=[], missingPatient=false, sign
       requests.push({url,opts});const type=url.split('?')[0];if(fail.includes(type)) throw Error('Access denied');return data[type]||[];
     }};
   }}};
-  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','medication-display.js','fhir-data.js','dose-entry.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
+  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','medication-display.js','condition-tests.js','fhir-data.js','dose-entry.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
   await settle();
   return {dom,w,errors,requests};
 }
@@ -401,4 +401,34 @@ test('switching to Not taking in the required dose form does not demand a dose',
   assert.match(w.document.querySelector('#sidecard .medication-status').textContent,/not taking/);
   assert.equal(request.status,'active','Reporting stopped use does not alter the source order');
   assert.equal(w.document.querySelector('#sidecard .dose-entry'),null);assert.deepEqual(errors,[]);dom.window.close();
+});
+test('procedures and scans share the test dropdown and checkbox controls',async()=>{
+  const data={...input,
+    Procedure:[{resourceType:'Procedure',id:'retinal',subject:{reference:'Patient/'+patient.id},status:'completed',performedDateTime:'2025-03-01',code:{text:'Diabetic retinal eye exam',coding:[{system:'http://snomed.info/sct',code:'722161008',display:'Diabetic retinal eye exam'}]}}],
+    DiagnosticReport:[{resourceType:'DiagnosticReport',id:'scan',subject:{reference:'Patient/'+patient.id},status:'final',effectiveDateTime:'2025-04-01',category:[{coding:[{code:'RAD'}]}],code:{text:'Example scan'},conclusion:'Fictional scan report'}]
+  };
+  const {dom,w,errors}=await open({data});
+  const card=w.document.querySelector('[id^="card-"]');
+  [...card.querySelectorAll('button')].find(b=>b.textContent.includes('Choose tests and measurements')).click();await settle();
+  const picker=card.querySelector('.test-picker'),type=picker.querySelector('select');
+  assert([...type.options].some(o=>o.value==='procedures' && o.textContent==='Procedures & studies (2)'));
+  type.value='procedures';type.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert.match(picker.querySelector('.test-picker-selected .test-choice').textContent,/Diabetic retinal examination/);
+  assert.equal(picker.querySelectorAll('.test-picker-results input').length,1);
+  assert.match(picker.querySelector('.test-picker-results').textContent,/Example scan/);
+  const choice=()=>[...picker.querySelectorAll('label.test-choice')].find(l=>l.textContent.includes('Diabetic retinal examination')).querySelector('input');
+  choice().checked=false;choice().dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert(!card.querySelector('[id$="-study-retinal"]'));
+  assert.match(picker.querySelector('.test-picker-results').textContent,/Diabetic retinal examination/);
+  const search=picker.querySelector('input[type="search"]');search.value='722161008';search.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
+  assert.equal(picker.querySelectorAll('.test-picker-results input').length,1);
+  choice().checked=true;choice().dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert(card.querySelector('[id$="-study-retinal"]'));
+  search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
+  const scan=picker.querySelector('.test-picker-results input');scan.checked=true;scan.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert([...card.querySelectorAll('.lab-name-button')].some(b=>b.textContent==='Example scan'));
+  assert.match(picker.textContent,/All procedures and studies are selected above/);
+  assert.equal(picker.querySelector('[role="group"][aria-label="Procedures & studies"]'),null);
+  assert([...type.options].some(o=>o.value==='procedures'));
+  assert.deepEqual(errors,[]);dom.window.close();
 });
