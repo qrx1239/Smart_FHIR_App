@@ -20,7 +20,7 @@ async function open({demo=false, data=input, fail=[], missingPatient=false, sign
       requests.push({url,opts});const type=url.split('?')[0];if(fail.includes(type)) throw Error('Access denied');return data[type]||[];
     }};
   }}};
-  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','medication-display.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
+  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','medication-display.js','fhir-data.js','dose-entry.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
   await settle();
   return {dom,w,errors,requests};
 }
@@ -285,5 +285,49 @@ test('medicine cards and share preview sort by name rather than release-duration
   button(w,'Close ✕').click();await settle();
   [...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('Show treatment and medication history')).click();await settle();
   assert.deepEqual([...w.document.querySelectorAll('#sidecard .medication-card-button')].map(x=>x.getAttribute('data-medication-name')),current.concat(['Acyclovir','24 HR diltiazem','Zolpidem']));
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+
+test('dose editor separates amount, unit and frequency and saves a normalized patient update',async()=>{
+  const drug='amLODIPine 2.5 MG Oral Tablet';
+  const request={...input.MedicationRequest[0],medicationCodeableConcept:{text:drug},dosageInstruction:[{doseAndRate:[{doseQuantity:{value:1}}],timing:{repeat:{frequency:1,period:1,periodUnit:'d'}}}]};
+  const data={...input,MedicationRequest:[request]},before=JSON.stringify(data);
+  const {dom,w,errors}=await open({data});
+  const card=()=>w.document.querySelector('#sidecard .medication-card');
+  card().querySelector('.medication-card-button').click();await settle();
+  button(w,'Taking it differently? Tell us').click();await settle();
+  let form=card().querySelector('[role="dialog"]');
+  assert(form.querySelector('.dose-entry'));assert.equal(form.querySelector('.dose-amount').value,'1');
+  assert.equal(form.querySelector('.dose-unit').value,'');assert.equal(form.querySelector('.dose-frequency').value,'once a day');
+  assert.equal(form.querySelector('[aria-label="Choose a recorded dose"]'),null,'Product strength does not become a dose option');
+  const edit=async(selector,value)=>{const e=form.querySelector(selector);e.value=value;e.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();};
+  [...form.querySelectorAll('button')].find(b=>b.textContent==='Save').click();await settle();
+  assert.match(form.querySelector('[role="alert"]').textContent,/unit/);
+  await edit('.dose-amount','2.50');await edit('.dose-unit','MG');await edit('.dose-frequency','QD');
+  assert.equal(form.querySelector('output').textContent,'2.5 mg once a day');
+  for(const selector of ['.dose-amount','.dose-unit','.dose-frequency']) {
+    const field=form.querySelector(selector);assert(w.document.getElementById(field.getAttribute('list')),'Each field links to its autocomplete choices');
+  }
+  assert([...w.document.getElementById(form.querySelector('.dose-unit').getAttribute('list')).options].some(x=>x.value==='mg'));
+  [...form.querySelectorAll('button')].find(b=>b.textContent==='Save').click();await settle();
+  assert.equal(card().querySelector('.medication-dose').textContent,'2.5 mg once a day');
+  card().querySelector('.medication-card-button').click();await settle();
+  button(w,'Taking it differently? Tell us').click();await settle();form=card().querySelector('[role="dialog"]');
+  assert.equal(form.querySelector('.dose-amount').value,'2.5');assert.equal(form.querySelector('.dose-unit').value,'mg');
+  assert.equal(form.querySelector('.dose-frequency').value,'once a day');
+  assert.equal(JSON.stringify(data),before);assert.deepEqual(errors,[]);dom.window.close();
+});
+
+test('recorded dose choices fill only dose and unit and leave frequency editable',async()=>{
+  const drug='Example medicine 10 MG Oral Tablet';
+  const requests=[5,10].map((value,i)=>({...input.MedicationRequest[0],id:'dose-option-'+i,medicationCodeableConcept:{text:drug},dosageInstruction:[{doseAndRate:[{doseQuantity:{value,unit:'MG',code:'mg'}}],timing:{repeat:{frequency:1,period:1,periodUnit:'d'}}}]}));
+  const {dom,w,errors}=await open({data:{...input,MedicationRequest:requests}});
+  w.document.querySelector('#sidecard .medication-card-button').click();await settle();
+  button(w,'Taking it differently? Tell us').click();await settle();
+  const form=w.document.querySelector('#sidecard [role="dialog"]'),select=form.querySelector('[aria-label="Choose a recorded dose"]');
+  assert(select);assert.deepEqual([...select.options].slice(1).map(x=>x.value),['5 mg','10 mg']);
+  select.value='5 mg';select.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert.equal(form.querySelector('.dose-amount').value,'5');assert.equal(form.querySelector('.dose-unit').value,'mg');
+  assert.equal(form.querySelector('.dose-frequency').value,'once a day');assert.equal(form.querySelector('output').textContent,'5 mg once a day');
   assert.deepEqual(errors,[]);dom.window.close();
 });

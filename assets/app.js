@@ -19,7 +19,7 @@ class Component extends DCLogic {
     const conf = {}; Object.keys(this.D).forEach((k) => { conf[k] = Object.assign({}, this.D[k].conf || {}); });
     let conditionPrefs = {};
     try { const parsed = JSON.parse(window.localStorage.getItem(this.storageKey + ':conditions') || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) conditionPrefs = parsed; } catch (_) {}
-    this.state = { testPicker: {}, manualTests: {}, conditionMode: 'main', conditionChooser: false, conditionQuery: '', conditionPrefs, dxAns: {}, dxOpen: '', medQ: '', medAll: false, custDates: false, openPt: {}, chipOpen: {}, connSt: {}, connAdd: false, howTo: false, caFlags: {}, caNotes: {}, caUI: { mode: '', key: '', reason: '', comment: '', text: '' }, caErr: '', shareExp: '7 days', allergies: {}, uAdds: {}, addForm: { open: false, vals: {}, kind: '' }, addErr: '', sTopic: 'meds', sDet: null, shareSel: { meds: true, conds: true, allergies: false, tests: false, procs: false, vax: false, visits: false }, mTab: 'timeline', rq: {}, rqEdit: null, rTab: 'meds', showPast: false, shareOpen: false, onsetEd: { dol: {}, bc: {}, mm: {}, pc: {} }, onsetOpen: null, onsetVal: '', pedit: { dol: {}, bc: {}, mm: {}, pc: {} }, editPop: null, pe: { dose: '', status: 'active', start: '', stop: '' }, peErr: '', conf, confPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', shlDone: {}, pid: 'dol', view: 'clin', mode: 'cond', rFrom: NOW - 59, rTo: NOW, focus: null, changed: false, notes: true, open, labsBy, rev,
+    this.state = { testPicker: {}, manualTests: {}, conditionMode: 'main', conditionChooser: false, conditionQuery: '', conditionPrefs, dxAns: {}, dxOpen: '', medQ: '', medAll: false, custDates: false, openPt: {}, chipOpen: {}, connSt: {}, connAdd: false, howTo: false, caFlags: {}, caNotes: {}, caUI: { mode: '', key: '', reason: '', comment: '', text: '' }, caErr: '', shareExp: '7 days', allergies: {}, uAdds: {}, addForm: { open: false, vals: {}, kind: '' }, addErr: '', sTopic: 'meds', sDet: null, shareSel: { meds: true, conds: true, allergies: false, tests: false, procs: false, vax: false, visits: false }, mTab: 'timeline', rq: {}, rqEdit: null, rTab: 'meds', showPast: false, shareOpen: false, onsetEd: { dol: {}, bc: {}, mm: {}, pc: {} }, onsetOpen: null, onsetVal: '', pedit: { dol: {}, bc: {}, mm: {}, pc: {} }, editPop: null, pe: { amount: '', unit: '', frequency: '', directions: '', status: 'active', start: '', stop: '' }, peErr: '', conf, confPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', shlDone: {}, pid: 'dol', view: 'clin', mode: 'cond', rFrom: NOW - 59, rTo: NOW, focus: null, changed: false, notes: true, open, labsBy, rev,
       picked: null, hover: null, added: mk(() => []), conds: mk(() => []), reports: mk(() => []), hidden: mk(() => ({})), extra: mk(() => ({})),
       imgOn: mk(() => ({})), moreLabs: mk(() => ({})), histOpen: null, histQ: '', flash: null, revPop: null, rdErr: '', bAdded: mk(() => []), cust: null, addPick: '', sel, saved, savedOn: null, saveName: '', bSearch: '', bPanel: true,
       formFor: null, fErr: '', f: this.blank(), revOpen: false, revFilter: 'open', revExp: null, rd: { response: '', outcome: 'Confirmed, no change needed' },
@@ -517,14 +517,28 @@ class Component extends DCLogic {
       const differs = (PE0.dose || '') !== recDose || (PE0.status === 'active') !== !!M.active;
       return { has: true, differs, recDose: pfd(recDose), recFull: origOf(M), youDose: pfd(PE0.dose) || 'Dose not given', youFull: you, when: (PE0.when || '').split(' · ')[0], by: PE0.by }; };
     const fmtD = (v) => { if (!v) return 'unknown'; const q = v.split('-'); return q.length === 3 ? MN[parseInt(q[1], 10) - 1] + ' ' + parseInt(q[2], 10) + ', ' + q[0] : (parseM(v) ? ML(MI(parseM(v)[0], parseM(v)[1])) : v); };
-    const peInit = (name) => { const M = MEDS[name], PE0 = (st.pedit[pid] || {})[name]; if (PE0) return { dose: PE0.dose, status: PE0.status, start: PE0.start, stop: PE0.stop };
+    const peInit = (name) => { const M = MEDS[name], PE0 = (st.pedit[pid] || {})[name];
+      const doseEntry = window.HTT_DOSE_ENTRY;
+      if (PE0) return Object.assign({}, PE0.dosage || doseEntry.parse(PE0.dose), {status: PE0.status, start: PE0.start, stop: PE0.stop});
       const sg = M.segs.filter((g2) => g2[4] !== 'gap'), f0 = sg[0], l0 = sg[sg.length - 1];
-      return { dose: (l0 && l0[3]) || M.sub, status: M.active ? 'active' : 'stopped', start: f0 ? toStr(MI(f0[1][0], f0[1][1])) + '-01' : '', stop: l0 && l0[2] ? toStr(MI(l0[2][0], l0[2][1])) + '-01' : '' }; };
+      return Object.assign({}, doseEntry.parse((l0 && l0[3]) || M.sub), { status: M.active ? 'active' : 'stopped', start: f0 ? toStr(MI(f0[1][0], f0[1][1])) + '-01' : '', stop: l0 && l0[2] ? toStr(MI(l0[2][0], l0[2][1])) + '-01' : '' }); };
     const editPopFor = (name, ctx) => {
       if (st.editPop !== ctx + '|' + name) return { show: false };
       const who = P ? pname : byLabel;
       const M = MEDS[name], pe = st.pe, has = !!(st.pedit[pid] || {})[name];
+      const doseEntry = window.HTT_DOSE_ENTRY, doseOptions = doseEntry.optionsFor(M);
+      const id = 'dose-entry-' + (ctx + '-' + name).replace(/[^A-Za-z0-9_-]/g, '-');
+      const update = patch => this.setState({pe:Object.assign({},this.state.pe,patch),peErr:''});
+      const normalize = () => update(doseEntry.normalize(this.state.pe));
       return { show: true, aria: 'Update ' + name, name, pname: who, original: origOf(M),
+        doseOptions, hasDoseOptions: doseOptions.length > 0,
+        amountListId: id + '-amounts', unitListId: id + '-units', frequencyListId: id + '-frequencies',
+        amountOptions:[...new Set(doseOptions.map(x=>x.amount))].map(value=>({value})),
+        unitOptions:doseEntry.units, frequencyOptions:[...new Set([pe.frequency,...doseEntry.frequencyOptions].filter(Boolean))].map(value=>({value})),
+        preview:pe.amount && !pe.unit ? 'Choose a unit to complete the dose.' : pe.unit && !pe.amount ? 'Enter the dose amount.' : doseEntry.format(pe) || 'Enter a dose and how often.', hasDirections:!!pe.directions,
+        chooseDose:e=>{const option=doseOptions.find(x=>x.value===e.target.value);if(option) update({amount:option.amount,unit:option.unit});},
+        onAmount:e=>update({amount:e.target.value}), onUnit:e=>update({unit:e.target.value}),
+        onFrequency:e=>update({frequency:e.target.value}), onDirections:e=>update({directions:e.target.value}), normalize,
         title: P ? 'Tell us how you take ' + name : 'Update med history: ' + name,
         intro: P ? 'Your records say: ' + origOf(M) + '. Tell us what’s different. This doesn’t change your prescription or your medical record. Your answer is saved next to the record, so your care team sees both.' : 'From the record: ' + origOf(M) + '. Record what the patient actually takes. This is med history, not an order. The original record stays the same and both are shown. To start, stop or change a prescription, use the EHR.',
         statusQ: P ? 'Are you taking it?' : 'Is the patient taking it?', undoLbl: P ? 'Remove my update' : 'Remove this update',
@@ -534,8 +548,11 @@ class Component extends DCLogic {
         close: () => this.setState({ editPop: null, peErr: '' }),
         undo: () => { const np = Object.assign({}, this.state.pedit[pid]); delete np[name]; this.setState({ pedit: Object.assign({}, this.state.pedit, { [pid]: np }), editPop: null }); },
         save: () => { const E = this.state.pe;
+          const error = doseEntry.validate(E);
+          if (error) { this.setState({peErr:error}); return; }
           if (E.start && E.stop && E.status === 'stopped' && E.stop < E.start) { this.setState({ peErr: 'The stop date is before the start date.' }); return; }
-          const when = stamp(), entry = { dose: E.dose.trim(), status: E.status, start: E.start, stop: E.status === 'stopped' ? E.stop : '', by: who, when };
+          const dosage = doseEntry.normalize(E);
+          const when = stamp(), entry = { dose: doseEntry.format(dosage), dosage, status: E.status, start: E.start, stop: E.status === 'stopped' ? E.stop : '', by: who, when };
           this.setState({ pedit: Object.assign({}, this.state.pedit, { [pid]: Object.assign({}, this.state.pedit[pid], { [name]: entry }) }),
             conf: Object.assign({}, this.state.conf, { [pid]: Object.assign({}, this.state.conf[pid], { [name]: E.status === 'active' ? { status: 'yes', by: who, when, via: 'tap' } : { status: 'no', by: who, when, via: 'tap', detail: '' } }) }),
             editPop: null, peErr: '' }); } };
@@ -1585,7 +1602,7 @@ class Component extends DCLogic {
       pickGroups, canAddRelated: selConds.length > 0, addRelated, savedBtns, saveName: st.saveName, onSaveName: (e) => this.setState({ saveName: e.target.value }), saveView,
       logicHead: T('How items are grouped under conditions', 'How this page decides where things go'), logicLines,
       onsetVal: st.onsetVal, onOnsetVal: (e) => this.setState({ onsetVal: e.target.value }),
-      pe: st.pe, onPeDose: (e) => this.setState({ pe: Object.assign({}, this.state.pe, { dose: e.target.value }) }), onPeStart: (e) => this.setState({ pe: Object.assign({}, this.state.pe, { start: e.target.value }) }), onPeStop: (e) => this.setState({ pe: Object.assign({}, this.state.pe, { stop: e.target.value }) }),
+      pe: st.pe, onPeStart: (e) => this.setState({ pe: Object.assign({}, this.state.pe, { start: e.target.value }) }), onPeStop: (e) => this.setState({ pe: Object.assign({}, this.state.pe, { stop: e.target.value }) }),
       onCfReason: (e) => this.setState({ cf: Object.assign({}, this.state.cf, { reason: e.target.value }), cfErr: '' }), onCfDetail: (e) => this.setState({ cf: Object.assign({}, this.state.cf, { detail: e.target.value }) }), cf: st.cf,
       showShl: P && !!PT.shl, shlDone: !!st.shlDone[pid], shlNotDone: !st.shlDone[pid], shlSrc: PT.shl ? PT.shl.src : '',
       addShl: () => { const sh = PT.shl, when = stamp(), add = {}; sh.meds.forEach((n) => { if (!(this.state.conf[pid] || {})[n]) add[n] = { status: 'yes', by: 'Patient-shared record', when, via: 'shl', src: sh.src }; });

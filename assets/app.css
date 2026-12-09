@@ -96,3 +96,15 @@ button{font-family:inherit}
 .medication-search{display:flex;align-items:center;gap:8px;border:1px solid #d0d5dd;border-radius:8px;padding:0 10px;background:#fff}
 .medication-search-input{flex:1;min-width:0;border:0;outline:none;font-family:inherit;font-size:14px;padding:9px 0;background:transparent;color:#101828}
 .medication-search:focus-within{outline:3px solid #1849a9;outline-offset:2px}
+
+.dose-entry{display:flex;flex-direction:column;gap:10px;min-width:0}
+.dose-entry-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.dose-entry .fld{width:100%;box-sizing:border-box}
+.dose-entry input,.dose-entry select,.dose-entry textarea{min-width:0}
+.dose-entry-help{display:block;font-size:11px;font-weight:400;line-height:1.4;color:#667085}
+.dose-entry-more{font-size:12px;color:#475467}
+.dose-entry-more summary{cursor:pointer;min-height:30px;display:list-item;align-content:center}
+.dose-entry-more .fld{margin-top:6px}
+.dose-entry-preview{display:flex;flex-direction:column;gap:3px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;padding:8px 10px}
+.dose-entry-preview output{font-size:13px;line-height:1.4;font-weight:500;color:#1d2939;overflow-wrap:anywhere}
+.dose-entry input:focus-visible,.dose-entry select:focus-visible,.dose-entry textarea:focus-visible,.dose-entry-more summary:focus-visible{outline:3px solid #1849a9;outline-offset:2px}
