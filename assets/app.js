@@ -720,7 +720,7 @@ class Component extends DCLogic {
     };
     const PLAB = { egfr: 'Kidney function (eGFR)', a1c: 'Blood sugar (A1c)', bnp: 'Heart strain (BNP)', lvef: 'Heart pumping (Echo LVEF)', ldl: 'Cholesterol (LDL)', k: 'Potassium', crp: 'Inflammation (CRP)', phq: 'Depression score (PHQ-9)', alt: 'Liver (ALT)', psa: 'PSA', testo: 'Testosterone', cap: 'Calcium', plt: 'Platelets', anc: 'Infection-fighting cells (ANC)', mspike: 'Myeloma protein (M-spike)', hgb: 'Hemoglobin', cr: 'Creatinine' };
     const blankRow = { axRec: false, isAxis: false, isGrp: false, isSec: false, isRecSec: false, isLine: true, isLab: false, hasSub: false, hasTags: false, tags: [], badge: { show: false }, hasRel: false, showGroupingInfo:false, showRelBadge:false, showRelDetails:false, canHide: false, segs: [], ticks: [], dots: [], refLines: [], encLines: [], pts: '', bg: 'transparent', h: 40, color: '#101828', sub: '', subColor: '#475467', domId: '', ring: 'none', lblBg: 'transparent', lblBorder: '3px solid transparent', isOutside: false, canRemoveView: false, pop: { show: false }, cpop: { show: false }, epop: { show: false }, subEdit: false, subPlain: true };
-    const R = (o) => { const r = Object.assign({}, blankRow, o); if (r.ptEncSub) { r.hasSub = true; r.sub = P ? 'Hospital, ER & urgent care' : 'Inpatient, ED & urgent care (Encounter)'; if (!P) r.label = 'Encounters'; r.subColor = r.subColor || '#475467'; } r.notAxRec = !r.axRec; r.notLab = !r.isLab; r.labLabelClass = r.isLab ? 'compact-lab' : ''; r.axBox = r.axRec ? 'margin: 0 16px; padding: 6px 0 6px; border-top: 1px solid #F2F4F7; border-bottom: 2px solid #475467' : 'padding: 6px 16px 0; border-top: 1px solid #F2F4F7'; return r; };
+    const R = (o) => { const r = Object.assign({}, blankRow, o); if (r.ptEncSub) { r.hasSub = true; r.sub = P ? 'Hospital, ER & urgent care' : 'Inpatient, ED & urgent care (Encounter)'; if (!P) r.label = 'Encounters'; r.subColor = r.subColor || '#475467'; } r.notAxRec = !r.axRec; r.notLab = !r.isLab; r.compactName = !!(r.isLab || r.isStudy); r.notCompactName = !r.compactName; r.labLabelClass = r.isLab ? 'compact-lab' : r.isStudy ? 'compact-study' : ''; r.axBox = r.axRec ? 'margin: 0 16px; padding: 6px 0 6px; border-top: 1px solid #F2F4F7; border-bottom: 2px solid #475467' : 'padding: 6px 16px 0; border-top: 1px solid #F2F4F7'; return r; };
     const dotBase = (id, left, size, bg, tip, extra) => Object.assign({ rot: '0deg', left, top: 20 - size / 2 - 2, size, ml: -(size / 2) - 2, bg, border: '2px solid #fff', radius: '50%', op: 1, txt: '', showVal: false, valTop: 0, tipTop: 20 - size / 2 - 4, pick: pick(id) }, hover(id, left, tip), extra || {});
 
     const encRow = (ctx, types, fadeUnlinked) => {
@@ -745,7 +745,10 @@ class Component extends DCLogic {
     };
     const imgRow = (ids, label, rel) => {
       const dots = ids.map((id) => IMGS[id]).filter((I) => I && inR(I.m)).map((I) => dotBase(I.id, pos(I.m), 8, '#667085', I.name + ' · ' + ML(I.m) + '\n' + (P ? I.plain : I.res)));
-      return R(Object.assign({ label: label || T('Imaging', 'Scans & imaging'), color: '#475467', bg: '#F9FAFB', dots, hasSub: true, sub: ids.length + (ids.length === 1 ? ' study' : ' studies') + (dots.length < ids.length ? ' · ' + (ids.length - dots.length) + ' outside dates' : '') }, rel || {}));
+      const name=label || T('Imaging', 'Scans & imaging');
+      const summaryId='imaging-summary:'+name+':'+ids.join(',');
+      putDet(summaryId,{t:name,c:'#475467',l:[['Recorded studies',String(ids.length)],['In selected dates',String(dots.length)],['Outside selected dates',String(ids.length-dots.length)]],n:'Select a marker on the timeline for its individual study details. Change the date range to see earlier studies.'},'img:'+ (ids.length===1?ids[0]:'all'));
+      return R(Object.assign({isStudy:true,label:name,fullLabel:name,labNamePick:pick(summaryId),labNameAria:'View study details for '+name,color:'#475467',bg:'#F9FAFB',dots,hasSub:false},rel||{}));
     };
     const studyRow = (group,ctx,rel) => {
       const byMonth = new Map();
@@ -765,7 +768,9 @@ class Component extends DCLogic {
         return dotBase(id,pos(m),entries.length>1?12:8,'#667085',group.label+' · '+ML(m)+'\n'+entries.length+' recorded '+(entries.length===1?'entry':'entries'));
       });
       const shown=[...byMonth.values()].reduce((n,es)=>n+es.length,0);
-      return R(Object.assign({label:group.label,color:'#475467',bg:'#F9FAFB',dots,hasSub:true,sub:group.entries.length+' recorded '+(group.entries.length===1?'entry':'entries')+(shown<group.entries.length?' · '+(group.entries.length-shown)+' outside dates or undated':''),domId:'row-'+ctx+'-study-'+group.key},rel||{}));
+      const summaryId='study-summary:'+ctx+':'+group.key;
+      putDet(summaryId,{t:group.label,c:'#475467',l:[['Recorded entries',String(group.entries.length)],['In selected dates',String(shown)],['Outside selected dates or undated',String(group.entries.length-shown)]],n:'Select a marker on the timeline for the recorded details. A procedure and a report may describe the same event. Change the date range to see earlier entries.'},'study:'+group.key);
+      return R(Object.assign({isStudy:true,label:group.label,fullLabel:group.label,labNamePick:pick(summaryId),labNameAria:'View study details for '+group.label,color:'#475467',bg:'#F9FAFB',dots,hasSub:false,domId:'row-'+ctx+'-study-'+group.key},rel||{}));
     };
     const repRow = (list, label) => {
       const dots = list.map((r) => { const mm = MI(r.at[0], r.at[1]); return inR(mm) ? Object.assign(dotBase(r.id, pos(mm), 18, '#DD2590', 'Patient report · ' + r.kind + '\n' + (r.approx ? 'About ' : '') + ML(mm) + '\n' + r.text), { txt: 'P' }) : null; }).filter(Boolean);
