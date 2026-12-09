@@ -887,6 +887,9 @@ class Component extends DCLogic {
     ALL.forEach((s) => allKeys.push('cond:' + s.key)); MEDORDER.forEach((n) => allKeys.push('med:' + n)); LABS.forEach((l) => allKeys.push('lab:' + l.key));
     IMGORDER.forEach((id) => allKeys.push('img:' + id));
 
+    // Use the same name ordering in condition tables and medication lists.
+    const medicineSortName=n=>n.replace(/^\s*\d+(?:[.,]\d+)?\s*(?:hr|hours?|days?|weeks?)\b\s*/i,'').trim();
+    const alphabeticMedicines=(a,b)=>medicineSortName(a).localeCompare(medicineSortName(b),'en',{sensitivity:'base',numeric:true}) || a.localeCompare(b,'en',{sensitivity:'base',numeric:true});
     const tablesCond = ALL.map((s) => {
       const hid = hiddenAll[s.key] || [], ext = extraAll[s.key] || [];
       const custOn = st.cust === s.key && !P;
@@ -917,8 +920,8 @@ class Component extends DCLogic {
         const groups = (s.groups || []).concat(['Other']);
         const medNames = MEDORDER.filter((n) => !MEDS[n].historyOnly && MEDS[n].links.some((l) => l.key === s.key));
         const extMeds = ext.filter((k) => k.indexOf('med:') === 0).map((k) => k.slice(4)).filter((n) => MEDS[n] && medNames.indexOf(n) < 0);
-        let list = medNames.concat(extMeds).filter((n) => hid.indexOf('med:' + n) < 0);
-        if (s.groups) list = list.map((n, i) => ({ n, i, g: groups.indexOf(MEDS[n].group) >= 0 ? groups.indexOf(MEDS[n].group) : groups.length - 1 })).sort((a, b) => a.g - b.g || a.i - b.i).map((x) => x.n);
+        let list = medNames.concat(extMeds).filter((n) => hid.indexOf('med:' + n) < 0).sort(alphabeticMedicines);
+        if (s.groups) list = list.map((n) => ({ n, g: groups.indexOf(MEDS[n].group) >= 0 ? groups.indexOf(MEDS[n].group) : groups.length - 1 })).sort((a, b) => a.g - b.g || alphabeticMedicines(a.n,b.n)).map((x) => x.n);
         let lastG = null;
         if (list.length) rows.push(R({ isSec: true, isLine: false, label: T('Medications', 'Medicines') + ' (' + list.length + ')' }));
         list.forEach((n) => {
@@ -938,7 +941,7 @@ class Component extends DCLogic {
       const shownLinkedHere = linkedHere.filter(n=>hid.indexOf('med:'+n)<0);
       const hiddenMatches = linkedHere.filter(n=>hid.indexOf('med:'+n)>=0 && MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug'));
       const extHere = ext.filter((k) => k.indexOf('med:') === 0).map((k) => k.slice(4));
-      const histItems = !histOn ? [] : MEDORDER.map((n) => {
+      const histItems = !histOn ? [] : MEDORDER.slice().sort(alphabeticMedicines).map((n) => {
         const M = MEDS[n], segsM = M.segs.filter((g2) => g2[4] !== 'gap');
         const first = segsM.length ? MI(segsM[0][1][0], segsM[0][1][1]) : null, lastSeg = segsM[segsM.length - 1];
         const status = window.HTT_RECORD ? (M.historyOnly ? M.sub : 'Source order status: ' + [...new Set((M.sourceOrders || []).map(x=>x.resource.status || 'unknown'))].join(', ')) + (first !== null ? ' · first recorded ' + ML(first) : '') : M.active ? 'Active' + (first !== null ? ' · since ' + ML(first) : '') : 'Stopped' + (lastSeg && lastSeg[2] ? ' ' + ML(MI(lastSeg[2][0], lastSeg[2][1])) : '') + (first !== null ? ' · started ' + ML(first) : '');
@@ -1298,9 +1301,6 @@ class Component extends DCLogic {
         statusBtns: ep ? ep.statusBtns : [], showStop: !!(ep && ep.showStop), saveEdit: ep ? () => { ep.save(); this.setState({ confPop: null }); } : null, cancelEdit: () => this.setState({ editPop: null }), canUndo: !!(ep && ep.canUndo), undo: ep ? ep.undo : null,
         who: P ? pname : byLabel + ' (verified at med rec)' };
     };
-    // Sort by the medicine name, ignoring a leading release duration such as 24 HR.
-    const medicineSortName=n=>n.replace(/^\s*\d+(?:[.,]\d+)?\s*(?:hr|hours?|days?|weeks?)\b\s*/i,'').trim();
-    const alphabeticMedicines=(a,b)=>medicineSortName(a).localeCompare(medicineSortName(b),'en',{sensitivity:'base',numeric:true}) || a.localeCompare(b,'en',{sensitivity:'base',numeric:true});
     const curNames = MEDORDER.filter(isCurrent).sort(alphabeticMedicines);
     const pastNames = MEDORDER.filter((n) => !isCurrent(n)).sort(alphabeticMedicines);
     const MQ = (st.medQ || '').trim().toLowerCase(), curHit = MQ ? curNames.filter((n) => n.toLowerCase().indexOf(MQ) >= 0) : curNames, curLim = !MQ && !st.medAll ? curHit.slice(0, 5) : curHit;

@@ -267,12 +267,16 @@ test('hospital medicines stay out of default tables, current list and share whil
   assert.match(w.document.getElementById('sidecard').textContent,/source status: active/);
   assert.deepEqual(errors,[]);dom.window.close();
 });
-test('medicine cards and share preview sort by name rather than release-duration prefixes',async()=>{
+test('condition medication rows, sidebar cards and share preview sort by name rather than release-duration prefixes',async()=>{
   const names=['24 HR metoprolol succinate 100 MG Extended Release Oral Tablet','Bupropion XL','aspirin 81 MG Oral Tablet','atorvastatin 40 MG Oral Tablet','Carvedilol'];
   const requests=names.map((name,i)=>({...input.MedicationRequest[0],id:'alphabet-'+i,medicationCodeableConcept:{text:name}}));
   requests.push(...['Zolpidem','24 HR diltiazem','Acyclovir'].map((name,i)=>({...input.MedicationRequest[0],id:'past-alphabet-'+i,status:'completed',medicationCodeableConcept:{text:name}})));
   const {dom,w,errors}=await open({data:{...input,MedicationRequest:requests}});
   const current=['aspirin 81 MG Oral Tablet','atorvastatin 40 MG Oral Tablet','Bupropion XL','Carvedilol','24 HR metoprolol succinate 100 MG Extended Release Oral Tablet'];
+  const condition=w.document.querySelector('[id^="card-"]');
+  const conditionNames=['Acyclovir',...current.slice(0,4),'24 HR diltiazem',current[4],'Zolpidem'];
+  const expectedRowIds=conditionNames.map(name=>'row-'+condition.id.slice(5)+'-'+name.replace(/[^A-Za-z0-9]/g,''));
+  assert.deepEqual([...condition.querySelectorAll('[id^="row-"]')].map(x=>x.id).filter(id=>expectedRowIds.includes(id)),expectedRowIds);
   assert.deepEqual([...w.document.querySelectorAll('#sidecard .medication-card-button')].map(x=>x.getAttribute('data-medication-name')),current);
   const aspirin=[...w.document.querySelectorAll('#sidecard .medication-card')].find(x=>x.querySelector('.medication-card-button').getAttribute('data-medication-name')===current[0]);
   assert.equal(aspirin.querySelector('.medication-name').textContent,'aspirin');
