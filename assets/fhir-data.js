@@ -177,7 +177,7 @@
         if(med.routineActive && !med.hasStatedReason) for(const c of conditions) {
           if(!c.displayPolicy.main) continue;
           const sources=medLinks.matches(med.suggestionConcepts,c.sourceRecords.map(x=>x.resource));
-          if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'Possible match based on the recorded medicine. The prescription does not state this reason; review it with your care team.',matchSources:sources});
+          if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'This recorded medicine is commonly used for this condition. Its prescription does not explicitly state this indication; review the association with your care team.',matchSources:sources});
         }
       }
       delete med.conditionKeys;delete med.conditionReasons;delete med.hasStatedReason;delete med.suggestionConcepts;

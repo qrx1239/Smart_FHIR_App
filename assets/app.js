@@ -593,9 +593,9 @@ class Component extends DCLogic {
         reopen: () => this.setState({ rev: Object.assign({}, this.state.rev, { [pid]: this.state.rev[pid].map((x) => (x.id === r.id ? Object.assign({}, x, { status: 'open', history: x.history.concat([{ who: byLabel, when: stamp(), act: 'reopen', text: 'Reopened. Earlier reviews kept.' }]) }) : x)) }) }),
         histN: r.history.length, hist: r.history.map((h) => ({ when: h.when, who: h.who, text: h.text + (h.outcome ? ' → ' + ((OUTC.find((o) => o[0] === h.outcome) || [0, h.outcome])[1]) : '') })) };
     };
-    const REL = { doc: ['● Documented', 'background:#EEF4FF;color:#3538CD;border:1px solid #C7D7FE'], sug: ['◐ Suggested', 'background:#fff;color:#3538CD;border:1px dashed #8098F9'],
+    const REL = { doc: ['● Documented', 'background:#EEF4FF;color:#3538CD;border:1px solid #C7D7FE'], sug: ['ⓘ Suggested association', 'background:#fff;color:#3538CD;border:1px dashed #8098F9'],
       unk: ['○ Relationship unknown', 'background:#fff;color:#475467;border:1px dashed #98A2B3'], added: ['✎ Added to this table', 'background:#F2F4F7;color:#344054;border:1px solid #D0D5DD'] };
-    const RELP = { doc: 'Linked in the record', sug: 'Our best guess', unk: 'Not sure where this belongs', added: 'You added this here' };
+    const RELP = { doc: 'Linked in the record', sug: 'Suggested association', unk: 'No direct link recorded', added: 'You added this here' };
 
     // axis
     const axisLines = [], axisLabels = [];
@@ -712,14 +712,14 @@ class Component extends DCLogic {
     const relInfo = (type, why, also, ctx, ref) => {
       if (!type) return { hasRel: false };
       const id = 'rel:' + ctx + ':' + ref;
-      putDet(id, { t: T('Why this is in ', 'Why this shows under ') + condName(ctx), c: '#3538CD',
-        l: [[T('Relationship', 'How sure'), T(REL[type][0].slice(2), RELP[type])], [T('Reason', 'Why'), why]].concat(also.length ? [['Also shown under', also.join(', ')]] : []),
+      putDet(id, { t: T('Why this is shown under ', 'Why this is shown under ') + condName(ctx), c: '#3538CD',
+        l: [['Grouping', RELP[type]], ['Why it is shown', why]].concat(also.length ? [['Also shown under', also.join(', ')]] : []),
         n: T('Grouping changes the display only. It doesn’t confirm a diagnosis, reconcile a med, or close a review. The app never assigns a med to a condition from its drug class alone.', 'This only changes how things are organized on this page. It doesn’t change your medical record.') });
-      return { hasRel: true, relText: P ? RELP[type] : REL[type][0], relStyle: REL[type][1], relAria: 'Why this is under ' + condName(ctx) + ': ' + REL[type][0].slice(2), relPick: pick(id),
+      return { hasRel: true, relType:type, relText: P ? RELP[type] : REL[type][0], relStyle: REL[type][1], relAria: 'Why this is under ' + condName(ctx) + ': ' + REL[type][0].slice(2), relPick: pick(id),
         hasAlso: also.length > 0, also: T('Also in: ', 'Also under: ') + also.join(', ') };
     };
     const PLAB = { egfr: 'Kidney function (eGFR)', a1c: 'Blood sugar (A1c)', bnp: 'Heart strain (BNP)', lvef: 'Heart pumping (Echo LVEF)', ldl: 'Cholesterol (LDL)', k: 'Potassium', crp: 'Inflammation (CRP)', phq: 'Depression score (PHQ-9)', alt: 'Liver (ALT)', psa: 'PSA', testo: 'Testosterone', cap: 'Calcium', plt: 'Platelets', anc: 'Infection-fighting cells (ANC)', mspike: 'Myeloma protein (M-spike)', hgb: 'Hemoglobin', cr: 'Creatinine' };
-    const blankRow = { axRec: false, isAxis: false, isGrp: false, isSec: false, isRecSec: false, isLine: true, isLab: false, hasSub: false, hasTags: false, tags: [], badge: { show: false }, hasRel: false, canHide: false, segs: [], ticks: [], dots: [], refLines: [], encLines: [], pts: '', bg: 'transparent', h: 40, color: '#101828', sub: '', subColor: '#475467', domId: '', ring: 'none', lblBg: 'transparent', lblBorder: '3px solid transparent', isOutside: false, canRemoveView: false, pop: { show: false }, cpop: { show: false }, epop: { show: false }, subEdit: false, subPlain: true };
+    const blankRow = { axRec: false, isAxis: false, isGrp: false, isSec: false, isRecSec: false, isLine: true, isLab: false, hasSub: false, hasTags: false, tags: [], badge: { show: false }, hasRel: false, showGroupingInfo:false, showRelBadge:false, showRelDetails:false, canHide: false, segs: [], ticks: [], dots: [], refLines: [], encLines: [], pts: '', bg: 'transparent', h: 40, color: '#101828', sub: '', subColor: '#475467', domId: '', ring: 'none', lblBg: 'transparent', lblBorder: '3px solid transparent', isOutside: false, canRemoveView: false, pop: { show: false }, cpop: { show: false }, epop: { show: false }, subEdit: false, subPlain: true };
     const R = (o) => { const r = Object.assign({}, blankRow, o); if (r.ptEncSub) { r.hasSub = true; r.sub = P ? 'Hospital, ER & urgent care' : 'Inpatient, ED & urgent care (Encounter)'; if (!P) r.label = 'Encounters'; r.subColor = r.subColor || '#475467'; } r.notAxRec = !r.axRec; r.axBox = r.axRec ? 'margin: 0 16px; padding: 6px 0 6px; border-top: 1px solid #F2F4F7; border-bottom: 2px solid #475467' : 'padding: 6px 16px 0; border-top: 1px solid #F2F4F7'; return r; };
     const dotBase = (id, left, size, bg, tip, extra) => Object.assign({ rot: '0deg', left, top: 20 - size / 2 - 2, size, ml: -(size / 2) - 2, bg, border: '2px solid #fff', radius: '50%', op: 1, txt: '', showVal: false, valTop: 0, tipTop: 20 - size / 2 - 4, pick: pick(id) }, hover(id, left, tip), extra || {});
 
@@ -852,7 +852,6 @@ class Component extends DCLogic {
         canRemoveView: !!AV, removeView: (view && view.remove) || null, removeAria: 'Remove ' + name + ' from this view' }, rel || {}));
       const outR = Object.assign({}, rowObj);
       outR.isMedSuggestion = !!(window.HTT_RECORD && M.links.some(l=>l.key===ctx && l.rel==='sug'));
-      outR.suggestionText = 'Possible match · review';
       if(outR.isMedSuggestion) {outR.canRemoveView=true;outR.removeView=view && view.remove;}
       if (PE) { outR.sub = (PE.dose || 'dose not given') + ' · ' + (PE.status === 'active' ? T('taking (patient-updated)', 'taking (updated by you)') : T('not taking (patient-updated)', 'not taking (updated by you)')); outR.subColor = medActive ? '#067647' : '#912018'; }
       if (!PE && ctx !== 'build') outR.sub = M.sub + (P ? '' : (rel && rel.sub && rel.sub.indexOf(' · also under ') >= 0 ? rel.sub.slice(rel.sub.indexOf(' · also under ')) : ''));
@@ -931,7 +930,7 @@ class Component extends DCLogic {
        const studyRefs = conditionStudies.filter(g=>!hid.includes('study:'+g.key)).map(g=>'study:'+g.key);
        for(const g of conditionStudies) {
          const ref='study:'+g.key;if(hid.includes(ref)) continue;
-         rows.push(studyRow(g,s.key,Object.assign(relInfo('sug','This type of study or procedure is sometimes relevant to this condition. The record may not state the reason.',[],s.key,ref),{isSuggestedTest:true,relText:'Possible match',canHide,hide:hideFn(ref),hideAria:'Hide '+g.label+' from '+s.name})));
+         rows.push(studyRow(g,s.key,Object.assign(relInfo('sug','This study or procedure may be clinically relevant to this condition. The record does not explicitly establish this association.',[],s.key,ref),{isSuggestedTest:true,canHide,hide:hideFn(ref),hideAria:'Hide '+g.label+' from '+s.name})));
        }
        const reps = REPS.filter((r) => r.sec === s.key);
       if (reps.length && hid.indexOf('rep:row') < 0) rows.push(Object.assign(repRow(reps), { canHide, hide: hideFn('rep:row'), hideAria: 'Hide patient contributions from ' + s.name }));
@@ -943,8 +942,8 @@ class Component extends DCLogic {
           const manual=((((st.manualTests || {})[pid] || {})[s.key] || {})[k]);
           const suggested = (s.suggestedLabKeys || []).includes(k);
            const type = (s.docLabs || []).indexOf(k) >= 0 ? 'doc' : isExt || manual ? 'added' : window.HTT_RECORD && !suggested ? 'unk' : 'sug';
-          const why = type === 'doc' ? 'The lab order lists this condition.' : type === 'added' ? 'You added this to the table (display only).' : type === 'unk' ? 'Shown for comparison; the source did not link this test to the condition.' : 'Suggested by the app: commonly followed for this condition. The order’s reason wasn’t shared.';
-          const r = labRow(k, s.key, Object.assign(relInfo(type, why, [], s.key, 'lab:' + k), suggested && type==='sug' && window.HTT_RECORD ? {isSuggestedTest:true,relText:'Possible match'} : {}, { canHide, hide: () => { if (isExt) this.setState({ extra: setPid('extra', Object.assign({}, extraAll, { [s.key]: ext.filter((x) => x !== 'lab:' + k) })) }); else this.setState({ labsBy: setPid('labsBy', Object.assign({}, lb, { [s.key]: (lb[s.key] || []).filter((x) => x !== k) })) }); }, hideAria: 'Hide lab from ' + s.name }));
+          const why = type === 'doc' ? 'The lab order lists this condition.' : type === 'added' ? 'You added this to the table (display only).' : type === 'unk' ? 'Shown for comparison; the source did not link this test to the condition.' : 'This test is commonly monitored for this condition. The record does not explicitly link the test to this condition.';
+          const r = labRow(k, s.key, Object.assign(relInfo(type, why, [], s.key, 'lab:' + k), suggested && type==='sug' && window.HTT_RECORD ? {isSuggestedTest:true} : {}, { canHide, hide: () => { if (isExt) this.setState({ extra: setPid('extra', Object.assign({}, extraAll, { [s.key]: ext.filter((x) => x !== 'lab:' + k) })) }); else this.setState({ labsBy: setPid('labsBy', Object.assign({}, lb, { [s.key]: (lb[s.key] || []).filter((x) => x !== k) })) }); }, hideAria: 'Hide lab from ' + s.name }));
           if (r) rows.push(r);
         });
       }
@@ -1003,11 +1002,21 @@ class Component extends DCLogic {
       const addOpts = [{ v: '', label: 'Choose an item…' }].concat(allKeys.filter((k) => k.indexOf('cond:') !== 0 && presentKeys.indexOf(k) < 0).map((k) => ({ v: k, label: (k.indexOf('med:') === 0 ? 'Med: ' : k.indexOf('lab:') === 0 ? 'Result: ' : 'Imaging: ') + itemLabel(k) })));
       const hiddenList = hid.map((ref) => ({ label: ref === 'img:row' ? 'Imaging' : ref.indexOf('imgt:') === 0 ? ref.slice(5) : ref === 'rep:row' ? 'Patient contributions' : itemLabel(ref), restore: () => this.setState({ hidden: setPid('hidden', Object.assign({}, hiddenAll, { [s.key]: hid.filter((x) => x !== ref) })) }) }));
       const buildSel = presentKeys.filter((k) => hid.indexOf(k) < 0).concat(studyRefs).concat(['enc:hosp', 'enc:er', 'enc:uc']).concat(reps.length ? ['rep:all'] : []).filter((k, i, a) => a.indexOf(k) === i);
+      const displayRows=rows.map(r=>{
+        // Replace visible suggested-association badges with one inline control.
+        // Keep documented/other relationship badges and 'also under' details in customization.
+        const showGroupingInfo=!!(r.isMedSuggestion || r.isSuggestedTest || (custOn && r.hasRel && r.relType==='sug'));
+        const hasRel=custOn ? !!r.hasRel : !!r.isSuggestedTest;
+        return Object.assign({},r,{hasRel,showGroupingInfo,
+          groupingInfoAria:'Suggested association: '+r.label+' under '+s.name+'. View explanation.',
+          showRelBadge:hasRel && !showGroupingInfo,
+          showRelDetails:hasRel && (!showGroupingInfo || (custOn && !!r.hasAlso))});
+      });
       return {
         isCond: true, isBuildCard: false, name: s.name, code: '',
-        hasMedicineSummary: !s.unassigned && shownLinkedHere.length>0, medicineSummary: [shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel!=='sug')).length+' medicines linked in your record',shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')).length+' possible matches'].filter(x=>!x.startsWith('0 ')).join(' · '),
+        hasMedicineSummary: !s.unassigned && shownLinkedHere.length>0, medicineSummary: [shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel!=='sug')).length+' medicines linked in your record',shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')).length+' suggested associations'].filter(x=>!x.startsWith('0 ')).join(' · '),
         hasHiddenMedicineMatches: hiddenMatches.length>0, restoreMedicineMatches: ()=>this.setState({hidden:setPid('hidden',Object.assign({},hiddenAll,{[s.key]:hid.filter(ref=>!hiddenMatches.some(n=>ref==='med:'+n))}))}),
-        hasMedicineSuggestions: !!window.HTT_RECORD && shownLinkedHere.some(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')), summary: P ? (s.plain || s.summary) : s.summary, flags: P ? [] : s.flags,
+        hasGroupingSuggestions: displayRows.some(r=>r.showGroupingInfo), summary: P ? (s.plain || s.summary) : s.summary, flags: P ? [] : s.flags,
         statusIcon: sts.icon, statusLabel: sts.label, statusStyle: sts.style, statusText: sts.text,
         dxRev: P && s.status.v === 'provisional', dxRevNot: !(P && s.status.v === 'provisional'), ptAnsShow: !P && !!(DXA[s.key] || {}).a, ptAnsTxt: (DXA[s.key] || {}).a ? 'Patient says: ' + ({ yes: 'Yes, told by care team', no: 'No, not told', unsure: 'Not sure' })[DXA[s.key].a] + ' · ' + DXA[s.key].when : '', dxRevOpenStr: String(P && st.dxOpen === s.key), dxCaret: st.dxOpen === s.key ? '▴' : '▾', dxRevOpen: P && st.dxOpen === s.key, dxRevIdle: P && s.status.v === 'provisional' && st.dxOpen !== s.key,
         dxRevBtn: (DXA[s.key] || {}).a ? 'Change answer' : 'Review', dxRevBtnStyle: (DXA[s.key] || {}).a ? 'min-height: 28px; font-size: 13px; font-weight: 600; padding: 0; border: 0; background: transparent; color: #1849A9; text-decoration: underline' : 'min-height: 34px; font-size: 14px; font-weight: 700; padding: 0 14px; border-radius: 8px; background: #fff; color: #B54708; border: 1.5px solid #F79009', dxRevMeta: (DXA[s.key] || {}).when ? 'You answered ' + DXA[s.key].when : '',
@@ -1033,7 +1042,7 @@ class Component extends DCLogic {
           return {name:g.label+' ('+g.entries.length+')',aria:(on?'Hide ':'Show ')+g.label,sign:on?'✓':'+',pressed:String(on),
             style:on?'background:#475467;color:#fff;border-color:#344054;font-weight:700':'background:#F9FAFB;color:#344054;border-color:#D0D5DD',
             toggle:()=>this.setState({hidden:setPid('hidden',Object.assign({},hiddenAll,{[s.key]:on?[...new Set(hid.concat(ref))]:hid.filter(x=>x!==ref)}))})};
-        })}]:[]).filter((g) => g.chips.length), testPicker: testPickerFor(s.key), rows: custOn ? rows : rows.map((r) => Object.assign({}, r, { hasRel: !!r.isSuggestedTest })),
+        })}]:[]).filter((g) => g.chips.length), testPicker: testPickerFor(s.key), rows: displayRows,
         emptyNote: { show: false, text: '' },
         isAdded: !!s.custom, addedTag: s.custom ? s.by + ' · ' + s.at : '', cardBorder: s.custom ? '2px dashed #667085' : s.unassigned ? '1.5px dashed #84ADFF' : '1.5px solid #528BFF',
         showFooter: true, canOpen: formFor !== s.key, medFormOpen: formFor === s.key && !P, patFormOpen: formFor === s.key && P, canRemove: !!s.custom && !P,
@@ -1298,8 +1307,8 @@ class Component extends DCLogic {
 
     const logicLines = [
       { tag: REL.doc[0], style: REL.doc[1], text: T('Documented: the source record links the item to the condition (an order, prescription indication, prior authorization, discharge diagnosis, or note).', 'Linked in the record: your care team’s records connect it to this condition.') },
-      { tag: REL.sug[0], style: REL.sug[1], text: T('Suggested: the app proposes the link from timing or context (for example, held for an event). It’s open to change and never treated as confirmed.', 'Our best guess: the app thinks it fits here, but the record doesn’t say so.') },
-      { tag: REL.unk[0], style: REL.unk[1], text: T('Relationship unknown: not enough information. The item stays visible (often under “Not assigned”) so it never drops out of the history.', 'Not sure where this belongs: we keep it on the page so nothing is lost.') },
+      { tag: REL.sug[0], style: REL.sug[1], text: T('Suggested: the app proposes the link from timing or context (for example, held for an event). It’s open to change and never treated as confirmed.', 'Suggested association: the app organizes items using clinical context or related information. The source does not explicitly establish the association.') },
+      { tag: REL.unk[0], style: REL.unk[1], text: T('Relationship unknown: not enough information. The item stays visible (often under “Not assigned”) so it never drops out of the history.', 'No direct link recorded: we keep the item visible so nothing is lost.') },
       { tag: 'Also in: …', style: 'background:#F2F4F7;color:#475467', text: T('Shown under more than one condition. That’s separate from how the link was made, and it’s still one record: source details, patient comments, and review status stay the same everywhere.', 'This shows up under more than one condition. It’s the same item each time.') },
       { tag: '✎ Added to this table', style: REL.added[1], text: T('Added or hidden by a user to customize the display. This never deletes a record, confirms a diagnosis, reconciles a med, or closes a review.', 'Changing what you see doesn’t change your medical record.') },
       { tag: 'Not inferred', style: 'background:#fff;color:#344054;border:1px solid #D0D5DD', text: T('The app never assigns a med to a condition from its drug class alone, and every visit is shown in every table but faded unless the record links it to that condition.', 'We don’t guess what a medicine is for from the type of medicine. Visits that aren’t linked to a condition are shown faded.') }
@@ -1672,7 +1681,7 @@ class Component extends DCLogic {
       saveMed, savePat, saveCond, cancelForm: () => this.setState({ formFor: null, fErr: '' }),
       canAddCond: !P && !isBuild && formFor !== 'cond', showPatCondNote: P && !isBuild, condOpen: formFor === 'cond' && !P && !isBuild,
       openCond: () => this.setState({ formFor: 'cond', fErr: '', f: Object.assign({}, BLANK) }),
-      dTitle: d.t, dColor: d.c, dNote: d.n, dLines: d.l.map(([k, v0]) => [k, k === 'Source' ? srcOrg(v0) : v0]).map(([k, v]) => ({ k, v: P && /^Dose|^Doses|^Sig/i.test(k) && typeof v === 'string' ? pfd(v) : v })),
+      dTitle: d.t, dColor: d.c, dNote: d.n, dLines: d.l.map(([k, v0]) => [k, k === 'Source' ? srcOrg(v0) : v0]).map(([k, v]) => ({ k, v: P && /^Dose|^Doses|^Sig/i.test(k) && typeof v === 'string' ? pfd(v) : v, groupingReason: String(st.picked || '').startsWith('rel:') && k==='Why it is shown' ? 'grouping-reason' : '' })),
       dIsEvent: !!d.isEvent, dFocus: () => { const e = ACUTE.find((x) => x.id === this.state.picked); if (e) focusOn(e, false); }, dBuildAround: () => { const e = ACUTE.find((x) => x.id === this.state.picked); if (e) focusOn(e, true); },
       dBuildLabel: T('Open in Build my view with nearby items', 'What changed around this visit?'),
       dHasRev: !!dRev, dRecord: dRev ? dRev.source : '', dHasP: !!(dRev && (dRev.pChoice || dRev.pComment)), dPatient: dRev ? (dRev.pChoice + ' ' + dRev.pComment).trim() : '',

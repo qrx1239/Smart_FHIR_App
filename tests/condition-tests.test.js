@@ -34,7 +34,16 @@ test('condition cards show dated suggested procedures and allow hiding them',()=
   const key=win.HTT_RECORD.patientData.conds.find(c=>c.code==='44054006').key;
   const getCard=()=>app.renderVals().tables.find(t=>t.ckey===key);
   const card=getCard();
-  assert(card.rows.some(r=>r.label==='A1c'&&r.isSuggestedTest&&r.hasRel));
+  const lab=card.rows.find(r=>r.label==='A1c');
+  assert(lab.isSuggestedTest && lab.hasRel && lab.showGroupingInfo);
+  assert(!lab.showRelBadge && !lab.showRelDetails);
+  assert(card.hasGroupingSuggestions);
+  lab.relPick();
+  const details=app.renderVals();
+  assert(details.dLines.some(x=>x.k==='Grouping' && x.v==='Suggested association'));
+  assert(details.dLines.some(x=>x.k==='Why it is shown' && x.groupingReason==='grouping-reason'));
+  assert(!details.dLines.some(x=>x.k==='How sure' || x.v==='Our best guess'));
+  assert(card.rows.find(r=>r.label==='Diabetic retinal examination').showGroupingInfo);
   assert.equal(card.rows.find(r=>r.label==='Diabetic retinal examination').dots.length,1);
   const chip=card.chipGroups.find(g=>g.title==='Procedures & studies').chips[0];
   assert.equal(chip.pressed,'true');chip.toggle();

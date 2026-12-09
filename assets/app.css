@@ -110,3 +110,9 @@ button{font-family:inherit}
 .dose-entry-preview{display:flex;flex-direction:column;gap:3px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;padding:8px 10px}
 .dose-entry-preview output{font-size:13px;line-height:1.4;font-weight:500;color:#1d2939;overflow-wrap:anywhere}
 .dose-entry input:focus-visible,.dose-entry select:focus-visible,.dose-entry textarea:focus-visible,.dose-entry-more summary:focus-visible{outline:3px solid #1849a9;outline-offset:2px}
+
+/* Compact, keyboard-accessible clinical association control. */
+.grouping-info{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:24px;height:24px;min-width:24px;margin:-3px 0 -3px 1px;padding:0;border:0;border-radius:50%;background:transparent;color:#1849a9;cursor:pointer;line-height:1;font-family:inherit}
+.grouping-info:hover{background:#eaf0fc}.grouping-info:focus-visible{outline:2px solid #1849a9;outline-offset:1px}
+.grouping-note{font-size:12px;color:#475467;margin:6px 16px;line-height:1.4}
+.grouping-reason{flex-direction:column;gap:4px!important}.grouping-reason>span:first-child{max-width:none!important}.grouping-reason>span:last-child{font-weight:400!important;text-align:left!important;line-height:1.45}
