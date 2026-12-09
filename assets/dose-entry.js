@@ -27,9 +27,27 @@
   }
   function amount(value) {
     let text = clean(value);
+    const fractions = {'½':'1/2','¼':'1/4','¾':'3/4','⅛':'1/8','⅜':'3/8','⅝':'5/8','⅞':'7/8'};
+    text = text.replace(/[½¼¾⅛⅜⅝⅞]/g, x => ' ' + fractions[x]).trim();
+    const fraction = text.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/);
+    if (fraction) {
+      const denominator = Number(fraction[3]);
+      if (!Number.isSafeInteger(denominator) || denominator <= 0 || !Number.isSafeInteger(Number(fraction[2])) || !Number.isSafeInteger(Number(fraction[1] || 0))) return text;
+      let remainder = denominator;
+      while (remainder % 2 === 0) remainder /= 2;
+      while (remainder % 5 === 0) remainder /= 5;
+      // Keep nonterminating fractions exact instead of rounding the dose.
+      if (remainder !== 1) return (fraction[1] ? Number(fraction[1]) + ' ' : '') + Number(fraction[2]) + '/' + denominator;
+      text = String(Number(fraction[1] || 0) + Number(fraction[2]) / denominator);
+    }
     if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return text;
     text = text.replace(/^\./, '0.').replace(/^0+(?=\d)/, '');
     return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+  }
+  function numericAmount(value) {
+    const text = amount(value), fraction = text.match(/^(?:(\d+)\s+)?(\d+)\/(\d+)$/);
+    if (fraction) return Number.isSafeInteger(Number(fraction[3])) && Number(fraction[3]) > 0 && Number.isSafeInteger(Number(fraction[2])) && Number.isSafeInteger(Number(fraction[1] || 0)) ? Number(fraction[1] || 0) + Number(fraction[2]) / Number(fraction[3]) : NaN;
+    return /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(text) ? Number(text) : NaN;
   }
   const schedules = [
     ['once a day', ['daily', 'qd', 'q.d.', 'once daily', 'every day', 'q24h', 'every 24 hours']],
@@ -46,7 +64,8 @@
   const scheduleAliases = new Map();
   for (const [value, other] of schedules) for (const alias of [value, ...other]) scheduleAliases.set(alias, value);
   function frequency(value) {
-    const text = clean(value), key = text.toLowerCase();
+    const text = clean(value), rawKey = text.toLowerCase(), key = rawKey.replace(/\.$/, '');
+    if (scheduleAliases.has(rawKey)) return scheduleAliases.get(rawKey);
     if (scheduleAliases.has(key)) return scheduleAliases.get(key);
     const needed = text.match(/^(?:prn|p\.r\.n\.|as needed)(\s+for\s+.+)?$/i);
     if (needed) return 'as needed' + (needed[1] || '');
@@ -67,11 +86,18 @@
   const blank = () => ({amount: '', unit: '', frequency: '', directions: ''});
   function parse(value) {
     const original = clean(value), result = blank();
-    const text = original.replace(/\s*·\s*(?:active|completed|stopped|unknown|cancelled|on-hold|draft) order.*$/i, '');
+    let text = original.replace(/\s*·\s*(?:active|completed|stopped|unknown|cancelled|on-hold|draft) order.*$/i, '');
     if (!text || /^(?:directions not supplied|dose not given|dose not supplied)$/i.test(text)) return result;
+    if (/→|;|\b(?:then|taper|to)\b/i.test(text)) return {...result, directions: original};
+    // Only explicit count-unit fractions are parsed from a source SIG. In
+    // particular, never read a combination strength such as 49/51 mg as a fraction.
+    const countFraction = text.match(/^(?:take\s+|dose:\s*)?((?:\d+\s+)?\d+\s*\/\s*\d+|\d*\s*[½¼¾⅛⅜⅝⅞])\s*(tablets?|tabs?|capsules?|caps?|puffs?|patch(?:es)?|packets?)\b(.*)$/i);
+    if (countFraction) {
+      return {...parse('1 ' + countFraction[2] + countFraction[3]),amount:amount(countFraction[1])};
+    }
     // Ranges, combination strengths, tapers and sequential schedules cannot be
     // safely reduced to one amount. Keep their entire wording editable.
-    if (/→|;|\b(?:then|taper|to)\b|\d\s*\/\s*\d/i.test(text)) return {...result, directions: original};
+    if (/\d\s*\/\s*\d/.test(text)) return {...result, directions: original};
     const parts = text.split(/\s*·\s*/), first = parts.shift();
     const match = first.match(/^(?:take\s+|dose:\s*)?(\d+(?:\.\d+)?|\.\d+|one|two|half)\s*(\(unit not supplied\)|[a-zA-Zµμ²/^]+)?\s*(.*)$/i);
     if (match) {
@@ -97,7 +123,8 @@
   function doseLabel(entry) {
     const e = normalize(entry);
     const plurals = {tablet:'tablets',capsule:'capsules',puff:'puffs',drop:'drops',spray:'sprays',patch:'patches',packet:'packets',application:'applications',suppository:'suppositories'};
-    return [e.amount, e.amount !== '1' && plurals[e.unit] ? plurals[e.unit] : e.unit].filter(Boolean).join(' ');
+    const displayUnit = numericAmount(e.amount) > 1 && plurals[e.unit] ? plurals[e.unit] : e.unit === 'units' && numericAmount(e.amount) === 1 ? 'unit' : e.unit;
+    return [e.amount, displayUnit].filter(Boolean).join(' ');
   }
   function format(entry) {
     const e = normalize(entry);
@@ -105,12 +132,14 @@
   }
   function validate(entry) {
     const e = normalize(entry);
-    if (e.amount && (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(e.amount) || !Number.isFinite(Number(e.amount)) || Number(e.amount) <= 0)) return 'Enter a dose greater than zero, using a number such as 2.5.';
+    if (entry.status === 'stopped') return '';
+    if (e.amount && (!Number.isFinite(numericAmount(e.amount)) || numericAmount(e.amount) <= 0)) return 'Enter a dose greater than zero, using a number or fraction such as 0.5 or 1/2.';
     if (e.amount && !e.unit) return 'Choose or type the dose unit.';
     if (e.unit && !e.amount) return 'Enter the dose amount.';
     if (e.unit && /\d|[<>]/.test(e.unit)) return 'Enter only the unit here, such as mg, mL, or tablets.';
-    if (entry.status === 'active' && !e.amount && !e.directions) return 'Enter a dose and unit, or use More directions for a variable dose.';
-    if (entry.status === 'active' && !e.frequency && !e.directions) return 'Enter how often you take it.';
+    if (e.unit && /\b(?:unknown|not supplied|not provided|not listed|not sure|missing)\b/i.test(e.unit)) return 'Choose or type the dose unit.';
+    if (entry.status === 'active' && !e.amount) return 'Enter the dose amount before confirming this medicine.';
+    if (entry.status === 'active' && (!e.frequency || /\b(?:unknown|not supplied|not provided|not listed|not sure|missing)\b/i.test(e.frequency))) return 'Enter how often you take it before confirming this medicine.';
     return '';
   }
   function optionsFor(med) {

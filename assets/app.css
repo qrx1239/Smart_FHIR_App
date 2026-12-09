@@ -102,6 +102,8 @@ button{font-family:inherit}
 .dose-entry .fld{width:100%;box-sizing:border-box}
 .dose-entry input,.dose-entry select,.dose-entry textarea{min-width:0}
 .dose-entry-help{display:block;font-size:11px;font-weight:400;line-height:1.4;color:#667085}
+.dose-fraction-help{grid-column:1/-1}
+.dose-required-note{font-size:12px;line-height:1.5;background:#fffaeb;color:#93370d;border:1px solid #fedf89;border-radius:8px;padding:8px 10px}
 .dose-entry-more{font-size:12px;color:#475467}
 .dose-entry-more summary{cursor:pointer;min-height:30px;display:list-item;align-content:center}
 .dose-entry-more .fld{margin-top:6px}

@@ -301,7 +301,7 @@ test('dose editor separates amount, unit and frequency and saves a normalized pa
   assert.equal(form.querySelector('.dose-unit').value,'');assert.equal(form.querySelector('.dose-frequency').value,'once a day');
   assert.equal(form.querySelector('[aria-label="Choose a recorded dose"]'),null,'Product strength does not become a dose option');
   const edit=async(selector,value)=>{const e=form.querySelector(selector);e.value=value;e.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();};
-  [...form.querySelectorAll('button')].find(b=>b.textContent==='Save').click();await settle();
+  [...form.querySelectorAll('button')].find(b=>b.textContent==='Save and confirm').click();await settle();
   assert.match(form.querySelector('[role="alert"]').textContent,/unit/);
   await edit('.dose-amount','2.50');await edit('.dose-unit','MG');await edit('.dose-frequency','QD');
   assert.equal(form.querySelector('output').textContent,'2.5 mg once a day');
@@ -309,7 +309,7 @@ test('dose editor separates amount, unit and frequency and saves a normalized pa
     const field=form.querySelector(selector);assert(w.document.getElementById(field.getAttribute('list')),'Each field links to its autocomplete choices');
   }
   assert([...w.document.getElementById(form.querySelector('.dose-unit').getAttribute('list')).options].some(x=>x.value==='mg'));
-  [...form.querySelectorAll('button')].find(b=>b.textContent==='Save').click();await settle();
+  [...form.querySelectorAll('button')].find(b=>b.textContent==='Save and confirm').click();await settle();
   assert.equal(card().querySelector('.medication-dose').textContent,'2.5 mg once a day');
   card().querySelector('.medication-card-button').click();await settle();
   button(w,'Taking it differently? Tell us').click();await settle();form=card().querySelector('[role="dialog"]');
@@ -330,4 +330,71 @@ test('recorded dose choices fill only dose and unit and leave frequency editable
   assert.equal(form.querySelector('.dose-amount').value,'5');assert.equal(form.querySelector('.dose-unit').value,'mg');
   assert.equal(form.querySelector('.dose-frequency').value,'once a day');assert.equal(form.querySelector('output').textContent,'5 mg once a day');
   assert.deepEqual(errors,[]);dom.window.close();
+});
+
+test('Yes taking requires missing dose details before confirmation and accepts half a tablet',async()=>{
+  const name='Example half-tablet medicine 2.5 MG Oral Tablet';
+  const request={...input.MedicationRequest[0],medicationCodeableConcept:{text:name},dosageInstruction:[{doseAndRate:[{doseQuantity:{value:1}}],timing:{repeat:{frequency:1,period:1,periodUnit:'d'}}}]};
+  const data={...input,MedicationRequest:[request]},before=JSON.stringify(data);
+  const {dom,w,errors}=await open({data});
+  const card=()=>w.document.querySelector('#sidecard .medication-card');
+  assert.match(card().querySelector('.medication-status').textContent,/Needs dose details/);
+  card().querySelector('.medication-card-button').click();await settle();
+  button(w,'✓ Yes, taking').click();await settle();
+  const form=card().querySelector('[role="dialog"]');assert(form.querySelector('.dose-entry'));
+  assert.match(form.querySelector('.dose-required-note').textContent,/before confirming/);
+  assert.doesNotMatch(card().querySelector('.medication-status').textContent,/Confirmed/);
+  assert.equal(form.querySelector('.dose-unit').value,'');
+  button(w,'Save and confirm').click();await settle();assert.match(form.querySelector('[role="alert"]').textContent,/unit/);
+  assert.doesNotMatch(card().querySelector('.medication-status').textContent,/Confirmed/);
+  for(const [selector,value] of [['.dose-amount','1/2'],['.dose-unit','TAB']]) {
+    const field=form.querySelector(selector);field.value=value;field.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
+  }
+  assert.equal(form.querySelector('output').textContent,'0.5 tablet once a day');
+  button(w,'Save and confirm').click();await settle();
+  assert.equal(card().querySelector('[role="dialog"]'),null);assert.match(card().querySelector('.medication-status').textContent,/Confirmed/);
+  assert.equal(card().querySelector('.medication-dose').textContent,'0.5 tablet once a day');
+  assert.equal(JSON.stringify(data),before);assert.deepEqual(errors,[]);dom.window.close();
+});
+
+test('missing amounts or frequencies stay pending and Not sure and Not taking remain available',async()=>{
+  const scenarios=[{timing:{repeat:{frequency:1,period:1,periodUnit:'d'}}},{doseAndRate:[{doseQuantity:{value:1,unit:'tablet'}}]},{}];
+  for(const dosage of scenarios) {
+    const request={...input.MedicationRequest[0],dosageInstruction:[dosage]};
+    const {dom,w,errors}=await open({data:{...input,MedicationRequest:[request]}});
+    const card=()=>w.document.querySelector('#sidecard .medication-card');
+    card().querySelector('.medication-card-button').click();await settle();button(w,'✓ Yes, taking').click();await settle();
+    let form=card().querySelector('[role="dialog"]');assert(form.querySelector('.dose-entry'));
+    button(w,'Save and confirm').click();await settle();assert(form.querySelector('[role="alert"]'));
+    assert.doesNotMatch(card().querySelector('.medication-status').textContent,/Confirmed/);
+    button(w,'Cancel').click();await settle();card().querySelector('.medication-card-button').click();await settle();
+    button(w,'? Not sure').click();await settle();assert.match(card().querySelector('.medication-status').textContent,/Not sure/);
+    card().querySelector('.medication-card-button').click();await settle();button(w,'✕ No, not taking').click();await settle();
+    assert.match(card().querySelector('.medication-status').textContent,/not taking/);
+    assert.equal(card().querySelector('.dose-entry'),null);assert.deepEqual(errors,[]);dom.window.close();
+  }
+});
+
+test('a complete recorded dose can be confirmed directly while an incomplete seeded confirmation stays pending',async()=>{
+  let {dom,w,errors}=await open();
+  w.document.querySelector('#sidecard .medication-card-button').click();await settle();button(w,'✓ Yes, taking').click();await settle();
+  assert.match(w.document.querySelector('#sidecard .medication-status').textContent,/Confirmed/);
+  assert.equal(w.document.querySelector('#sidecard .dose-entry'),null);assert.deepEqual(errors,[]);dom.window.close();
+  ({dom,w,errors}=await open({demo:true}));button(w,'Patient view').click();await settle();
+  const card=[...w.document.querySelectorAll('#sidecard .medication-card')].find(c=>c.querySelector('.medication-name').textContent==='Entresto');
+  assert(card);assert.match(card.querySelector('.medication-status').textContent,/Needs dose details/);
+  assert.doesNotMatch(card.querySelector('.medication-status').textContent,/Confirmed/);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+
+test('switching to Not taking in the required dose form does not demand a dose',async()=>{
+  const request={...input.MedicationRequest[0],dosageInstruction:[{doseAndRate:[{doseQuantity:{value:1}}]}]};
+  const {dom,w,errors}=await open({data:{...input,MedicationRequest:[request]}});
+  w.document.querySelector('#sidecard .medication-card-button').click();await settle();button(w,'✓ Yes, taking').click();await settle();
+  button(w,'No, not taking').click();await settle();button(w,'Save').click();await settle();
+  const history=[...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('Show treatment and medication history'));
+  assert(history);history.click();await settle();
+  assert.match(w.document.querySelector('#sidecard .medication-status').textContent,/not taking/);
+  assert.equal(request.status,'active','Reporting stopped use does not alter the source order');
+  assert.equal(w.document.querySelector('#sidecard .dose-entry'),null);assert.deepEqual(errors,[]);dom.window.close();
 });

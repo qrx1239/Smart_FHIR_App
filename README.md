@@ -30,6 +30,8 @@ Medication markers indicate **order dates**, not confirmed use, dispensing, or a
 
 Requests are scoped to the selected patient and retrieve all result pages with the SMART client. Failed requests are listed separately. Unknown medication names and missing details are labeled as unavailable, rather than inferred. Display suggestions are kept separate from source-documented medication-condition relationships; a suggested placement never confirms the indication or current use.
 
+Medication confirmation requires a dose amount, dose unit, and frequency. Selecting **Yes, taking** opens the dose editor when any required detail is missing; only a complete entry can be saved as **Confirmed**. Incomplete prior confirmations remain labeled **Needs dose details**. Decimal and fractional amounts (such as `0.5`, `1/2`, or `½` tablet) are supported without inferring a dose from the product strength. **Not sure** stays pending; **Not taking** does not require dose details. Original records remain unchanged.
+
 ## Choosing condition timelines
 
 **Common diagnoses** is the default display. It selects a deliberately small, configurable list of familiar ongoing diagnoses (for example, diabetes, high blood pressure, asthma, and arthritis). Source problem-list category alone no longer selects a condition. Acute heart-attack entries, sepsis, history-only entries, BMI findings, employment, dental findings, and unmapped conditions do not create default condition cards. This is a presentation choice, not a clinical importance or prevalence ranking. A condition marked inactive/resolved or in remission starts in history.
