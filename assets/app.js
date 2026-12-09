@@ -688,6 +688,8 @@ class Component extends DCLogic {
     const IMGTYPES = []; IMGORDER.forEach((id) => { const t = imgType(IMGS[id]); if (IMGTYPES.indexOf(t) < 0) IMGTYPES.push(t); });
     const idsOfType = (t) => IMGORDER.filter((id) => imgType(IMGS[id]) === t);
     const LABS = PT.labs, lb = st.labsBy[pid];
+    const STUDIES = {};
+    ALL.forEach(s=>(s.suggestedStudies||[]).forEach(g=>{if(!STUDIES[g.key]) STUDIES[g.key]=g;}));
     const REPS = PT.reports.map((r) => ({ id: r[0], sec: r[1], at: r[2], kind: r[3], text: r[4], approx: r[5], when: '' })).concat(reports);
     const NOTES = [];
     MEDORDER.forEach((n) => (MEDS[n].marks || []).forEach(([id, at, d]) => NOTES.push({ id, at, d, med: n })));
@@ -744,6 +746,26 @@ class Component extends DCLogic {
     const imgRow = (ids, label, rel) => {
       const dots = ids.map((id) => IMGS[id]).filter((I) => I && inR(I.m)).map((I) => dotBase(I.id, pos(I.m), 8, '#667085', I.name + ' · ' + ML(I.m) + '\n' + (P ? I.plain : I.res)));
       return R(Object.assign({ label: label || T('Imaging', 'Scans & imaging'), color: '#475467', bg: '#F9FAFB', dots, hasSub: true, sub: ids.length + (ids.length === 1 ? ' study' : ' studies') + (dots.length < ids.length ? ' · ' + (ids.length - dots.length) + ' outside dates' : '') }, rel || {}));
+    };
+    const studyRow = (group,ctx,rel) => {
+      const byMonth = new Map();
+      for (const entry of group.entries) {
+        const at=parseM(entry.date);
+        if(!at) continue;
+        const m=MI(at[0],at[1]);
+        if(!inR(m)) continue;
+        if(!byMonth.has(m)) byMonth.set(m,[]);
+        byMonth.get(m).push(entry);
+      }
+      const dots=[...byMonth.entries()].sort((a,b)=>a[0]-b[0]).map(([m,entries])=>{
+        const id='study-'+group.key+'-'+m;
+        putDet(id,{t:group.label+' · '+ML(m),c:'#475467',l:entries.slice().sort((a,b)=>a.date.localeCompare(b.date)).flatMap(e=>[
+          ['Date',e.date],['Recorded item',e.name],['Source',e.id],['Status',e.sourceStatus||'Not supplied'],...(e.result?[['Result or status',e.result]]:[]),...(e.report?[['Report / outcome',e.report]]:[])
+        ]),n:'These are recorded entries. A report and a procedure can describe the same event. Grouping does not establish why a test was performed.'},'study:'+group.key);
+        return dotBase(id,pos(m),entries.length>1?12:8,'#667085',group.label+' · '+ML(m)+'\n'+entries.length+' recorded '+(entries.length===1?'entry':'entries'));
+      });
+      const shown=[...byMonth.values()].reduce((n,es)=>n+es.length,0);
+      return R(Object.assign({label:group.label,color:'#475467',bg:'#F9FAFB',dots,hasSub:true,sub:group.entries.length+' recorded '+(group.entries.length===1?'entry':'entries')+(shown<group.entries.length?' · '+(group.entries.length-shown)+' outside dates or undated':''),domId:'row-'+ctx+'-study-'+group.key},rel||{}));
     };
     const repRow = (list, label) => {
       const dots = list.map((r) => { const mm = MI(r.at[0], r.at[1]); return inR(mm) ? Object.assign(dotBase(r.id, pos(mm), 18, '#DD2590', 'Patient report · ' + r.kind + '\n' + (r.approx ? 'About ' : '') + ML(mm) + '\n' + r.text), { txt: 'P' }) : null; }).filter(Boolean);
@@ -881,7 +903,8 @@ class Component extends DCLogic {
     const setPid = (field, val) => Object.assign({}, this.state[field], { [pid]: val });
     const itemLabel = (key) => { const [t, ...r] = key.split(':'); const v = r.join(':');
       if (t === 'cond') return condName(v); if (t === 'med') return v; if (t === 'lab') { const l = LABS.find((x) => x.key === v); return l ? l.name : v; }
-      if (t === 'img') return v === 'all' ? T('All imaging', 'All scans') : (IMGS[v] ? IMGS[v].name + ' · ' + ML(IMGS[v].m) : v);
+      if (t === 'study') return STUDIES[v]?.label || v;
+       if (t === 'img') return v === 'all' ? T('All imaging', 'All scans') : (IMGS[v] ? IMGS[v].name + ' · ' + ML(IMGS[v].m) : v);
       if (t === 'enc') return ({ hosp: 'Hospital stays', er: 'ER visits', uc: 'Urgent care visits' })[v] || v; if (t === 'rep') return T('Patient contributions', 'What you told us'); if (t === 'note') return T('Clinical notes', 'Care team notes'); return key; };
     const allKeys = [];
     ALL.forEach((s) => allKeys.push('cond:' + s.key)); MEDORDER.forEach((n) => allKeys.push('med:' + n)); LABS.forEach((l) => allKeys.push('lab:' + l.key));
@@ -902,7 +925,13 @@ class Component extends DCLogic {
       const imgOnT = (t) => !!(st.imgOn[pid] || {})[s.key + '|' + t];
       IMGTYPES.forEach((t) => { const ref = 'imgt:' + t; if (!imgOnT(t) || hid.indexOf(ref) >= 0) return; const ids = idsOfType(t), own = ids.filter((id) => ownImg.indexOf(id) >= 0).length;
         rows.push(Object.assign(imgRow(ids, t), relInfo(own ? 'doc' : 'unk', own ? own + ' of ' + ids.length + ' studies list this condition on the order.' : 'None of these studies list this condition on the order. Shown for consistency.', [], s.key, ref), { canHide, hide: hideFn(ref), hideAria: 'Hide ' + t + ' from ' + s.name })); });
-      const reps = REPS.filter((r) => r.sec === s.key);
+      const conditionStudies = s.suggestedStudies || [];
+       const studyRefs = conditionStudies.filter(g=>!hid.includes('study:'+g.key)).map(g=>'study:'+g.key);
+       for(const g of conditionStudies) {
+         const ref='study:'+g.key;if(hid.includes(ref)) continue;
+         rows.push(studyRow(g,s.key,Object.assign(relInfo('sug','This type of study or procedure is sometimes relevant to this condition. The record may not state the reason.',[],s.key,ref),{isSuggestedTest:true,relText:'Possible match',canHide,hide:hideFn(ref),hideAria:'Hide '+g.label+' from '+s.name})));
+       }
+       const reps = REPS.filter((r) => r.sec === s.key);
       if (reps.length && hid.indexOf('rep:row') < 0) rows.push(Object.assign(repRow(reps), { canHide, hide: hideFn('rep:row'), hideAria: 'Hide patient contributions from ' + s.name }));
       const expanded = !!open[s.key];
       {
@@ -910,9 +939,10 @@ class Component extends DCLogic {
           if (hid.indexOf('lab:' + k) >= 0) return;
           const isExt = ext.indexOf('lab:' + k) >= 0 && (lb[s.key] || []).indexOf(k) < 0;
           const manual=((((st.manualTests || {})[pid] || {})[s.key] || {})[k]);
-          const type = (s.docLabs || []).indexOf(k) >= 0 ? 'doc' : isExt || manual ? 'added' : window.HTT_RECORD ? 'unk' : 'sug';
+          const suggested = (s.suggestedLabKeys || []).includes(k);
+           const type = (s.docLabs || []).indexOf(k) >= 0 ? 'doc' : isExt || manual ? 'added' : window.HTT_RECORD && !suggested ? 'unk' : 'sug';
           const why = type === 'doc' ? 'The lab order lists this condition.' : type === 'added' ? 'You added this to the table (display only).' : type === 'unk' ? 'Shown for comparison; the source did not link this test to the condition.' : 'Suggested by the app: commonly followed for this condition. The order’s reason wasn’t shared.';
-          const r = labRow(k, s.key, Object.assign(relInfo(type, why, [], s.key, 'lab:' + k), { canHide, hide: () => { if (isExt) this.setState({ extra: setPid('extra', Object.assign({}, extraAll, { [s.key]: ext.filter((x) => x !== 'lab:' + k) })) }); else this.setState({ labsBy: setPid('labsBy', Object.assign({}, lb, { [s.key]: (lb[s.key] || []).filter((x) => x !== k) })) }); }, hideAria: 'Hide lab from ' + s.name }));
+          const r = labRow(k, s.key, Object.assign(relInfo(type, why, [], s.key, 'lab:' + k), suggested && type==='sug' && window.HTT_RECORD ? {isSuggestedTest:true,relText:'Possible match'} : {}, { canHide, hide: () => { if (isExt) this.setState({ extra: setPid('extra', Object.assign({}, extraAll, { [s.key]: ext.filter((x) => x !== 'lab:' + k) })) }); else this.setState({ labsBy: setPid('labsBy', Object.assign({}, lb, { [s.key]: (lb[s.key] || []).filter((x) => x !== k) })) }); }, hideAria: 'Hide lab from ' + s.name }));
           if (r) rows.push(r);
         });
       }
@@ -970,7 +1000,7 @@ class Component extends DCLogic {
       const presentKeys = ['cond:' + s.key].concat(MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === s.key)).map((n) => 'med:' + n)).concat((lb[s.key] || []).map((k) => 'lab:' + k)).concat(imgIds.map((id) => 'img:' + id)).concat(ext);
       const addOpts = [{ v: '', label: 'Choose an item…' }].concat(allKeys.filter((k) => k.indexOf('cond:') !== 0 && presentKeys.indexOf(k) < 0).map((k) => ({ v: k, label: (k.indexOf('med:') === 0 ? 'Med: ' : k.indexOf('lab:') === 0 ? 'Result: ' : 'Imaging: ') + itemLabel(k) })));
       const hiddenList = hid.map((ref) => ({ label: ref === 'img:row' ? 'Imaging' : ref.indexOf('imgt:') === 0 ? ref.slice(5) : ref === 'rep:row' ? 'Patient contributions' : itemLabel(ref), restore: () => this.setState({ hidden: setPid('hidden', Object.assign({}, hiddenAll, { [s.key]: hid.filter((x) => x !== ref) })) }) }));
-      const buildSel = presentKeys.filter((k) => hid.indexOf(k) < 0).concat(['enc:hosp', 'enc:er', 'enc:uc']).concat(reps.length ? ['rep:all'] : []).filter((k, i, a) => a.indexOf(k) === i);
+      const buildSel = presentKeys.filter((k) => hid.indexOf(k) < 0).concat(studyRefs).concat(['enc:hosp', 'enc:er', 'enc:uc']).concat(reps.length ? ['rep:all'] : []).filter((k, i, a) => a.indexOf(k) === i);
       return {
         isCond: true, isBuildCard: false, name: s.name, code: '',
         hasMedicineSummary: !s.unassigned && shownLinkedHere.length>0, medicineSummary: [shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel!=='sug')).length+' medicines linked in your record',shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')).length+' possible matches'].filter(x=>!x.startsWith('0 ')).join(' · '),
@@ -994,9 +1024,14 @@ class Component extends DCLogic {
         revPill: 'ⓘ ' + openN + (P ? (openN === 1 ? ' item to review' : ' items to review') : (openN === 1 ? ' item needs review' : ' items need review')), ptLegend: true, hasOpen: openN > 0, openN, hasInrev: inrevN > 0, inrevN, caFlagged: !P && !!(FLG['cond:' + s.key] || FLG['dx:' + s.key]),
         expanded, expandedStr: String(expanded), chev: expanded ? '▾' : '▸',
         toggle: () => this.setState({ [openKey]: Object.assign({}, this.state[openKey], { [pid]: Object.assign({}, open, { [s.key]: !expanded }) }) }),
-        chipKey: s.key, showLabChips: true, chipGroups: [{ title: T('Imaging', 'Scans'), color: '#475467', chips: IMGTYPES.map((t) => { const on = imgOnT(t), n = idsOfType(t).length; return { name: t + ' (' + n + ')', aria: (on ? 'Hide ' : 'Show ') + t, sign: on ? '✓' : '+', pressed: String(on),
+        chipKey: s.key, showLabChips: true, hasTestGuide:expanded && !!s.testGuide?.length, testGuideText:(s.testGuide||[]).join(' · '), chipGroups: [{ title: T('Imaging', 'Scans'), color: '#475467', chips: IMGTYPES.map((t) => { const on = imgOnT(t), n = idsOfType(t).length; return { name: t + ' (' + n + ')', aria: (on ? 'Hide ' : 'Show ') + t, sign: on ? '✓' : '+', pressed: String(on),
           style: on ? 'background:#475467;color:#fff;border-color:#344054;font-weight:700' : 'background:#F9FAFB;color:#344054;border-color:#D0D5DD',
-          toggle: () => this.setState({ imgOn: setPid('imgOn', Object.assign({}, this.state.imgOn[pid] || {}, { [s.key + '|' + t]: !on })) }) }; }) }].filter((g) => g.chips.length), testPicker: testPickerFor(s.key), rows: custOn ? rows : rows.map((r) => Object.assign({}, r, { hasRel: false })),
+          toggle: () => this.setState({ imgOn: setPid('imgOn', Object.assign({}, this.state.imgOn[pid] || {}, { [s.key + '|' + t]: !on })) }) }; }) }].concat(conditionStudies.length?[{title:'Procedures & studies',color:'#475467',chips:conditionStudies.map(g=>{
+          const ref='study:'+g.key,on=!hid.includes(ref);
+          return {name:g.label+' ('+g.entries.length+')',aria:(on?'Hide ':'Show ')+g.label,sign:on?'✓':'+',pressed:String(on),
+            style:on?'background:#475467;color:#fff;border-color:#344054;font-weight:700':'background:#F9FAFB;color:#344054;border-color:#D0D5DD',
+            toggle:()=>this.setState({hidden:setPid('hidden',Object.assign({},hiddenAll,{[s.key]:on?[...new Set(hid.concat(ref))]:hid.filter(x=>x!==ref)}))})};
+        })}]:[]).filter((g) => g.chips.length), testPicker: testPickerFor(s.key), rows: custOn ? rows : rows.map((r) => Object.assign({}, r, { hasRel: !!r.isSuggestedTest })),
         emptyNote: { show: false, text: '' },
         isAdded: !!s.custom, addedTag: s.custom ? s.by + ' · ' + s.at : '', cardBorder: s.custom ? '2px dashed #667085' : s.unassigned ? '1.5px dashed #84ADFF' : '1.5px solid #528BFF',
         showFooter: true, canOpen: formFor !== s.key, medFormOpen: formFor === s.key && !P, patFormOpen: formFor === s.key && P, canRemove: !!s.custom && !P,
@@ -1025,6 +1060,7 @@ class Component extends DCLogic {
     sel.filter((k) => k.indexOf('cond:') === 0).forEach((k) => { const s = ALL.find((x) => x.key === k.slice(5)); if (s) bRows.push(dxRow(s, T('Dx records · ', 'Recorded · ') + s.name, 'build')); });
     const bImg = has('img:all') ? IMGORDER : sel.filter((k) => k.indexOf('img:') === 0).map((k) => k.slice(4));
     if (bImg.length) bRows.push(imgRow(bImg));
+    sel.filter(k=>k.startsWith('study:')).forEach(k=>{const g=STUDIES[k.slice(6)];if(g)bRows.push(studyRow(g,'build'));});
     sel.filter((k) => k.indexOf('lab:') === 0).forEach((k) => { const r = labRow(k.slice(4), 'build'); if (r) bRows.push(r); });
     sel.filter((k) => k.indexOf('med:') === 0).forEach((k) => { const n = k.slice(4); if (!MEDS[n]) return; const under = MEDS[n].links.map((l) => condName(l.key) + (l.rel === 'sug' ? ' (suggested)' : l.rel === 'unk' ? ' (unknown)' : ''));
       const isAdd = (st.bAdded[pid] || []).indexOf(n) >= 0;
@@ -1043,17 +1079,18 @@ class Component extends DCLogic {
       grp(T('Medications', 'Medicines'), MEDORDER.map((n) => pickItem('med:' + n, n, MEDS[n].links.length ? MEDS[n].links.map((l) => condName(l.key)).join(', ') : 'Not assigned'))),
       grp(T('Labs & measurements', 'Test results'), LABS.map((l) => pickItem('lab:' + l.key, l.name, l.unit + ' · ref ' + l.ref))),
       grp(T('Imaging', 'Scans'), [pickItem('img:all', T('All imaging', 'All scans'), IMGORDER.length + ' studies · search to pick one')].concat(IMGORDER.filter((id) => q || has('img:' + id)).map((id) => pickItem('img:' + id, IMGS[id].name, ML(IMGS[id].m))))),
+      grp('Procedures & studies',Object.values(STUDIES).map(g=>pickItem('study:'+g.key,g.label,g.entries.length+' recorded entries'))),
       grp(T('Encounters', 'Visits'), [pickItem('enc:hosp', 'Hospital stays', ACUTE.filter((e) => e.type === 'hosp').length + ' total'), pickItem('enc:er', 'ER visits', ACUTE.filter((e) => e.type === 'er').length + ' total'), pickItem('enc:uc', 'Urgent care visits', ACUTE.filter((e) => e.type === 'uc').length + ' total')]),
       grp(T('Contributions & notes', 'Notes'), [pickItem('rep:all', T('Patient contributions', 'What you told us'), REPS.length + ' total'), pickItem('note:all', T('Clinical notes', 'Care team notes'), NOTES.length + ' total')])
     ];
-    const chipColor = (k) => (k.indexOf('med:') === 0 ? ['#F6FEF9', '#054F31'] : k.indexOf('lab:') === 0 ? ['#FEFBE8', '#854A0E'] : k.indexOf('img:') === 0 ? ['#F2F4F7', '#344054'] : k.indexOf('enc:') === 0 ? ['#FEE4E2', '#912018'] : k.indexOf('cond:') === 0 ? ['#EEF4FF', '#3538CD'] : ['#FCE7F6', '#C11574']);
+    const chipColor = (k) => (k.indexOf('med:') === 0 ? ['#F6FEF9', '#054F31'] : k.indexOf('lab:') === 0 ? ['#FEFBE8', '#854A0E'] : (k.indexOf('img:') === 0 || k.indexOf('study:') === 0) ? ['#F2F4F7', '#344054'] : k.indexOf('enc:') === 0 ? ['#FEE4E2', '#912018'] : k.indexOf('cond:') === 0 ? ['#EEF4FF', '#3538CD'] : ['#FCE7F6', '#C11574']);
     const selChips = sel.map((k) => ({ label: itemLabel(k), bg: chipColor(k)[0], fg: chipColor(k)[1], remove: toggleKey(k), aria: 'Remove ' + itemLabel(k) }));
     const selConds = sel.filter((k) => k.indexOf('cond:') === 0).map((k) => k.slice(5));
     const addRelated = () => {
       const more = [];
       selConds.forEach((ck) => { const s = ALL.find((x) => x.key === ck); if (!s) return;
         MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === ck)).forEach((n) => more.push('med:' + n));
-        (PT.rel[ck] || []).forEach((k) => more.push('lab:' + k)); (s.img || []).forEach((x) => more.push('img:' + x[0])); });
+        (PT.rel[ck] || []).forEach((k) => more.push('lab:' + k)); (s.img || []).forEach((x) => more.push('img:' + x[0])); (s.suggestedStudies||[]).forEach(g=>more.push('study:'+g.key)); });
       more.push('enc:hosp', 'enc:er', 'enc:uc');
       const cur = this.state.sel[pid]; this.setState({ sel: setPid('sel', cur.concat(more.filter((k) => cur.indexOf(k) < 0 && more.indexOf(k) >= 0)).filter((k, i, a) => a.indexOf(k) === i)) });
     };

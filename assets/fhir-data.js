@@ -18,6 +18,7 @@
     ? require('./condition-display.js') : root.HTT_CONDITIONS;
   const testPicker = typeof module !== 'undefined' && module.exports ? require('./test-picker.js') : root.HTT_TESTS;
   const medLinks = typeof module !== 'undefined' && module.exports ? require('./medication-links.js') : root.HTT_MED_LINKS;
+  const conditionTests = typeof module !== 'undefined' && module.exports ? require('./condition-tests.js') : root.HTT_CONDITION_TESTS;
   const medDisplay = typeof module !== 'undefined' && module.exports ? require('./medication-display.js') : root.HTT_MED_DISPLAY;
   function dosageText(d) {
     // Preserve a supplied SIG; structured fields fill in when no SIG is present.
@@ -182,7 +183,7 @@
       delete med.conditionKeys;delete med.conditionReasons;delete med.hasStatedReason;delete med.suggestionConcepts;
     }
     const labs = [], labMap = new Map(), dated = {tests: [], vax: [], procs: []};
-    const displayRow = (r, name, at, result = '', report = '') => ({id: r.resourceType + '/' + r.id, name, date: at || '', result, report, kind: r.resourceType});
+    const displayRow = (r, name, at, result = '', report = '') => ({id: r.resourceType + '/' + r.id, name, date: at || '', result, report, kind: r.resourceType, concept:r.code, sourceStatus:r.status});
     for (const r of lists.Observation || []) {
       if (['entered-in-error', 'cancelled'].includes(r.status)) continue;
       const when = r.effectiveDateTime || r.effectivePeriod?.start || r.issued;
@@ -204,7 +205,7 @@
         const signature = JSON.stringify([(c.code || r.code)?.coding || name, unit, lo, hi, range.text]);
         let lab = labMap.get(signature);
         if (!lab) {
-          lab = {key: 'result-' + labs.length, name, code: code(c.code || r.code), category: testPicker.category(r), unit, lo, hi,
+          lab = {key: 'result-' + labs.length, name, code: code(c.code || r.code), concept:c.code || r.code, category: testPicker.category(r), unit, lo, hi,
             ref: range.text || [lo != null ? '≥ ' + lo : '', hi != null ? '≤ ' + hi : ''].filter(Boolean).join('; ') || 'Not supplied', vals: []};
           labMap.set(signature, lab); labs.push(lab);
         }
@@ -249,7 +250,15 @@
     const maxMonth = dates.length ? Math.max(current, ...dates) : current;
     const rel = {}, labsBy = {};
     conditions.push(other);
-    for (const c of conditions) { rel[c.key] = []; labsBy[c.key] = []; }
+    for (const c of conditions) {
+      const matches=conditionTests && !c.unassigned ? conditionTests.suggestions((c.sourceRecords||[]).map(x=>x.resource),labs,dated.tests.concat(dated.procs)) : {labKeys:[],groups:[],guide:[],sources:[]};
+      c.suggestedLabKeys=matches.labKeys;
+      c.suggestedStudies=matches.groups;
+      c.testGuide=matches.guide;
+      c.testSources=matches.sources;
+      rel[c.key]=matches.labKeys.slice();
+      labsBy[c.key]=matches.labKeys.slice();
+    }
     labsBy.ua = labs.slice(0, 3).map(x => x.key);
     const conditionAliases = {};
     for (const c of conditions) for (const r of c.sourceRecords || []) {
