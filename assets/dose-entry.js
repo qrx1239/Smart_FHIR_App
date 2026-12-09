@@ -91,7 +91,7 @@
     if (/→|;|\b(?:then|taper|to)\b/i.test(text)) return {...result, directions: original};
     // Only explicit count-unit fractions are parsed from a source SIG. In
     // particular, never read a combination strength such as 49/51 mg as a fraction.
-    const countFraction = text.match(/^(?:take\s+|dose:\s*)?((?:\d+\s+)?\d+\s*\/\s*\d+|\d*\s*[½¼¾⅛⅜⅝⅞])\s*(tablets?|tabs?|capsules?|caps?|puffs?|patch(?:es)?|packets?)\b(.*)$/i);
+    const countFraction = text.match(/^(?:take\s+|(?:dose|qty(?:\s+per\s+dose)?|quantity(?:\s+per\s+dose)?)\s*:\s*)?((?:\d+\s+)?\d+\s*\/\s*\d+|\d*\s*[½¼¾⅛⅜⅝⅞])\s*(tablets?|tabs?|capsules?|caps?|puffs?|patch(?:es)?|packets?)\b(.*)$/i);
     if (countFraction) {
       return {...parse('1 ' + countFraction[2] + countFraction[3]),amount:amount(countFraction[1])};
     }
@@ -99,7 +99,7 @@
     // safely reduced to one amount. Keep their entire wording editable.
     if (/\d\s*\/\s*\d/.test(text)) return {...result, directions: original};
     const parts = text.split(/\s*·\s*/), first = parts.shift();
-    const match = first.match(/^(?:take\s+|dose:\s*)?(\d+(?:\.\d+)?|\.\d+|one|two|half)\s*(\(unit not supplied\)|[a-zA-Zµμ²/^]+)?\s*(.*)$/i);
+    const match = first.match(/^(?:take\s+|(?:dose|qty(?:\s+per\s+dose)?|quantity(?:\s+per\s+dose)?)\s*:\s*)?(\d+(?:\.\d+)?|\.\d+|one|two|half)\s*(\(unit not supplied\)|[a-zA-Zµμ²/^]+)?\s*(.*)$/i);
     if (match) {
       const number = ({one:'1',two:'2',half:'0.5'})[match[1].toLowerCase()] || match[1];
       const u = /^\(unit not supplied\)$/i.test(match[2] || '') ? '' : unit(match[2]);
@@ -133,12 +133,12 @@
   function validate(entry) {
     const e = normalize(entry);
     if (entry.status === 'stopped') return '';
-    if (e.amount && (!Number.isFinite(numericAmount(e.amount)) || numericAmount(e.amount) <= 0)) return 'Enter a dose greater than zero, using a number or fraction such as 0.5 or 1/2.';
-    if (e.amount && !e.unit) return 'Choose or type the dose unit.';
-    if (e.unit && !e.amount) return 'Enter the dose amount.';
+    if (e.amount && (!Number.isFinite(numericAmount(e.amount)) || numericAmount(e.amount) <= 0)) return 'Enter a quantity greater than zero, using a number or fraction such as 0.5 or 1/2.';
+    if (e.amount && !e.unit) return 'Choose or type a unit, such as tablet or mL.';
+    if (e.unit && !e.amount) return 'Enter the quantity per dose.';
     if (e.unit && /\d|[<>]/.test(e.unit)) return 'Enter only the unit here, such as mg, mL, or tablets.';
-    if (e.unit && /\b(?:unknown|not supplied|not provided|not listed|not sure|missing)\b/i.test(e.unit)) return 'Choose or type the dose unit.';
-    if (entry.status === 'active' && !e.amount) return 'Enter the dose amount before confirming this medicine.';
+    if (e.unit && /\b(?:unknown|not supplied|not provided|not listed|not sure|missing)\b/i.test(e.unit)) return 'Choose or type a unit, such as tablet or mL.';
+    if (entry.status === 'active' && !e.amount) return 'Enter the quantity per dose before confirming this medicine.';
     if (entry.status === 'active' && (!e.frequency || /\b(?:unknown|not supplied|not provided|not listed|not sure|missing)\b/i.test(e.frequency))) return 'Enter how often you take it before confirming this medicine.';
     return '';
   }
@@ -161,7 +161,16 @@
     // A product's strength (e.g. 2.5 mg per tablet) is not a dose taken.
     return [...options.values()];
   }
-  const api = {unit,amount,frequency,parse,normalize,format,validate,optionsFor,
+  function unitOptionsFor(med) {
+    const name=String(med.name || '').toLowerCase();
+    const preferred=/\btablets?\b/.test(name)?'tablet':/\bcapsules?\b/.test(name)?'capsule':/\bpatch(?:es)?\b/.test(name)?'patch':/\bspray\b/.test(name)?'spray':'';
+    const order=[preferred,'tablet','capsule','mL','puff','drop','spray','patch','packet','application','suppository','units'].filter(Boolean);
+    return units.map(([value,label])=>({value,label})).sort((a,b)=>{
+      const ai=order.indexOf(a.value),bi=order.indexOf(b.value);
+      return (ai<0?order.length:ai)-(bi<0?order.length:bi);
+    });
+  }
+  const api = {unit,amount,frequency,parse,normalize,format,validate,optionsFor,unitOptionsFor,
     units:units.map(([value,label])=>({value,label})),frequencyOptions};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HTT_DOSE_ENTRY = api;

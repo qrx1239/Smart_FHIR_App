@@ -44,9 +44,9 @@ test('recorded choices are deduplicated actual doses and never medication produc
 test('confirming requires an amount, unit and frequency even when extra directions are present', () => {
   for (const amount of ['-1','0','0.0','one','1e2','1/0','5-10']) assert.match(dose.validate({amount,unit:'mg',frequency:'daily',status:'active'}),/number/);
   assert.match(dose.validate({amount:'1',status:'active'}),/unit/);
-  assert.match(dose.validate({unit:'mg',status:'active'}),/amount/);
+  assert.match(dose.validate({unit:'mg',status:'active'}),/quantity per dose/);
   assert.match(dose.validate({amount:'5',unit:'mg',status:'active'}),/how often/);
-  assert.match(dose.validate({directions:'Dose not sure',status:'active'}),/dose amount/);
+  assert.match(dose.validate({directions:'Dose not sure',status:'active'}),/quantity per dose/);
   assert.match(dose.validate({amount:'1',unit:'tablet',directions:'Ask the doctor',status:'active'}),/how often/);
   assert.match(dose.validate({amount:'1',unit:'unit not supplied',frequency:'daily',status:'active'}),/unit/);
   assert.match(dose.validate({amount:'1',unit:'tablet',frequency:'not listed',status:'active'}),/how often/);
@@ -62,7 +62,7 @@ test('explicit fractional amounts normalize without rounding thirds or treating 
   assert.equal(dose.amount('1 1/2'),'1.5');assert.equal(dose.amount('1½'),'1.5');
   assert.equal(dose.amount('¾'),'0.75');assert.equal(dose.amount('1/3'),'1/3');
   assert.equal(dose.format({amount:'1/3',unit:'tablet',frequency:'daily'}),'1/3 tablet once a day');
-  for(const text of ['1/2 tab daily','½ tablet once a day','Dose: 1/2 tablet · once a day']) assert.deepEqual(dose.parse(text),{amount:'0.5',unit:'tablet',frequency:'once a day',directions:''});
+  for(const text of ['1/2 tab daily','½ tablet once a day','Dose: 1/2 tablet · once a day','Qty: 1/2 tablet · once a day']) assert.deepEqual(dose.parse(text),{amount:'0.5',unit:'tablet',frequency:'once a day',directions:''});
   assert.deepEqual(dose.parse('1/3 tablet daily'),{amount:'1/3',unit:'tablet',frequency:'once a day',directions:''});
   assert.equal(dose.parse('49/51mg BID').amount,'');
   assert.equal(dose.parse('Take 1/2 tablet then 1 tablet').directions,'Take 1/2 tablet then 1 tablet');

@@ -47,7 +47,7 @@
       : d.asNeededBoolean === true ? 'as needed' : '';
     const route = label(d.route, '');
     const extra = (d.additionalInstruction || []).map(x => label(x, '')).filter(Boolean);
-    return [doses.length ? 'Dose: ' + doses.join('; ') : '', timing, onDays, atTimes, asNeeded,
+    return [doses.length ? 'Qty: ' + doses.join('; ') : '', timing, onDays, atTimes, asNeeded,
       route ? 'Route: ' + route : '', d.patientInstruction, ...extra].filter(Boolean).join(' · ');
   }
   function patientName(p) {

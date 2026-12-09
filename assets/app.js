@@ -487,7 +487,7 @@ class Component extends DCLogic {
     const CONF = st.conf[pid] || {};
     const pname = PT.name.split(' · ')[0];
     const confText = (name) => { const c = CONF[name]; if (!c) return T('Not confirmed by patient yet', 'You haven’t confirmed this yet');
-      if (c.status === 'yes' && !hasCompleteDose(name)) return 'Dose details needed before confirmation';
+      if (c.status === 'yes' && !hasCompleteDose(name)) return 'Quantity details needed before confirmation';
       if (c.status === 'unsure') return T('Patient not sure', 'You said you’re not sure') + ' · ' + (c.by || pname) + ' · ' + c.when;
       if (c.status === 'no') return T('Patient says not taking', 'You said you’re not taking this') + (c.detail ? ' (“' + c.detail + '”)' : '') + ' · ' + (c.by || pname) + ' · ' + c.when;
       return c.via === 'shl' ? T('Confirmed by patient-shared record', 'On the list you shared') + ' (' + c.src + ') · ' + c.when : T('Patient confirmed', 'You confirmed') + ' · ' + c.by + ' · ' + c.when; };
@@ -548,8 +548,8 @@ class Component extends DCLogic {
         doseOptions, hasDoseOptions: doseOptions.length > 0,
         amountListId: id + '-amounts', unitListId: id + '-units', frequencyListId: id + '-frequencies',
         amountOptions:[...new Set(doseOptions.map(x=>x.amount))].map(value=>({value})),
-        unitOptions:doseEntry.units, frequencyOptions:[...new Set([pe.frequency,...doseEntry.frequencyOptions].filter(Boolean))].map(value=>({value})),
-        preview:pe.amount && !pe.unit ? 'Choose a unit to complete the dose.' : pe.unit && !pe.amount ? 'Enter the dose amount.' : doseEntry.format(pe) || 'Enter a dose and how often.', hasDirections:!!pe.directions,
+        unitOptions:doseEntry.unitOptionsFor(M), frequencyOptions:[...new Set([pe.frequency,...doseEntry.frequencyOptions].filter(Boolean))].map(value=>({value})),
+        preview:pe.amount && !pe.unit ? 'Choose a unit, such as tablet or mL.' : pe.unit && !pe.amount ? 'Enter the quantity per dose.' : doseEntry.format(pe) || 'Enter a quantity and how often.', hasDirections:!!pe.directions,
         chooseDose:e=>{const option=doseOptions.find(x=>x.value===e.target.value);if(option) update({amount:option.amount,unit:option.unit});},
         onAmount:e=>update({amount:e.target.value}), onUnit:e=>update({unit:e.target.value}),
         onFrequency:e=>update({frequency:e.target.value}), onDirections:e=>update({directions:e.target.value}), normalize,
@@ -1265,7 +1265,7 @@ class Component extends DCLogic {
 
     // patient medication list (all meds, independent of filters)
     const statusOf2 = (n) => { const c = CONF[n];
-      if ((!c || c.status === 'yes') && !hasCompleteDose(n)) return {text:'○ Needs dose details',style:'background:#FFFAEB;color:#B54708;border:1px solid #FEDF89',edge:'#F79009',color:'#B54708'};
+      if ((!c || c.status === 'yes') && !hasCompleteDose(n)) return {text:'○ Needs review',style:'background:#FFFAEB;color:#B54708;border:1px solid #FEDF89',edge:'#F79009',color:'#B54708'};
       if (!c) return P ? { text: '○ Needs your review', style: 'background:#FFFAEB;color:#B54708;border:1px solid #FEDF89', edge: '#F79009', color: '#B54708' } : { text: '○ Not yet verified', style: 'background:#F9FAFB;color:#475467;border:1px solid #D0D5DD', edge: '#98A2B3', color: '#475467' };
       const byClin = !!(c.by && (c.by.indexOf('(verified at med rec)') >= 0 || c.by.indexOf('(checked with patient)') >= 0));
       if (byClin && c.status === 'no') return { text: T('✕ Not taking (verified by clinician)', '✕ Care team: not taking'), style: 'background:#FEF3F2;color:#B42318;border:1px solid #FECDCA', edge: '#D92D20', color: '#B42318' };
