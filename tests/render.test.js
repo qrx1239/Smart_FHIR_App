@@ -211,7 +211,7 @@ test('existing medicine suggestions are labeled on each table and can be removed
   const card=w.document.querySelector('[id^="card-"]');assert.match(card.textContent,new RegExp(drug));
   assert.match(card.querySelector('.medicine-match-badge').textContent,/Possible match/);
   const remove=[...card.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Remove '+drug+' from this view');assert(remove);remove.click();await settle();
-  assert.equal(card.querySelector('.medicine-match-badge'),null);assert.match(w.document.getElementById('sidecard').textContent,new RegExp(drug));
+  assert.equal(card.querySelector('.medicine-match-badge'),null);assert([...w.document.querySelectorAll('#sidecard .medication-card-button')].some(b=>b.title===drug));
   [...card.querySelectorAll('button')].find(b=>b.textContent==='Restore possible medicine matches').click();await settle();assert(card.querySelector('.medicine-match-badge'));
   assert.deepEqual(errors,[]);dom.window.close();
 });
