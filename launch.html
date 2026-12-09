@@ -18,14 +18,8 @@
     // because the launch type is patient-standalone (the 3 below).
     // A different iss on the query string wins, so the SMART Launcher can
     // still start this same page.
-    // Optional classroom test launch. The normal Sign in remains unrestricted.
-    // Only set the sandbox patient context; never skip login or authorization.
-    var demoPatient = new URLSearchParams(location.search).get("demoPatient");
-    var sandboxPatient = demoPatient === "eloise"
-      ? "9bcae05d-d7d3-9414-01d5-2f83c6d45e82"
-      : "";
     var launchOptions = [
-      3, sandboxPatient, "", "AUTO",
+      3, "", "", "AUTO",
       0, 0, 0,
       "", "", "", "", "", "", "",
       0, 1, ""
