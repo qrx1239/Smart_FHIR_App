@@ -167,3 +167,11 @@ button{font-family:inherit}
 .review-complete:focus-visible,.review-status-choice input:focus-visible,.review-source summary:focus-visible{outline:2px solid #1849a9;outline-offset:2px}
 .review-editor-note{font-size:11px;line-height:1.25;color:#475467;text-align:center}
 .review-undo{font-size:12px;color:#C11574;align-self:center}
+
+/* Reveal the active medication prompt in its own scroll area. */
+[data-med-review]{scroll-margin-block:8px;flex-shrink:0;min-width:0;box-sizing:border-box}
+.med-confirm-prompt{overflow-y:auto;max-height:min(650px,calc(100vh - 32px));max-height:min(650px,calc(100dvh - 32px))}
+.med-confirm-prompt>*{flex-shrink:0}
+.sidescroll [data-med-review]{max-height:min(650px,calc(72vh - 24px),var(--review-pane-height,72vh))}
+@supports (height:100dvh){.sidescroll [data-med-review]{max-height:min(650px,calc(72vh - 24px),calc(100dvh - 32px),var(--review-pane-height,72vh))}}
+[data-review-reason]{scroll-margin-block:8px}

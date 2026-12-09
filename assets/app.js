@@ -31,6 +31,31 @@ class Component extends DCLogic {
       this.D.dol.conds.forEach((c, i) => { this.state.open.dol[c.key] = i < 3 || c.unassigned; });
     }
   }
+  // Called by the template runtime after mounting/updating the actual DOM.
+  // Identify the visible medication prompt, not the card that opened it.
+  componentDidMount() { this.scrollToReviewPrompt(); }
+  componentDidUpdate() { this.scrollToReviewPrompt(); }
+  scrollToReviewPrompt() {
+    if (typeof document === 'undefined') return;
+    const visible = kind => Array.from(document.querySelectorAll('[data-med-review="'+kind+'"]')).find(el=>el.getClientRects().length>0);
+    const prompt = visible('edit') || visible('confirm');
+    if (!prompt) { this.lastReviewPromptKey = null; return; }
+    const key = prompt.getAttribute('data-review-key');
+    if (!key || key===this.lastReviewPromptKey) return;
+    const previous = this.lastReviewPromptKey;
+    this.lastReviewPromptKey = key;
+    // Bound the form to the real scrolling sidebar when it is narrower/shorter
+    // than the window. Native scrollIntoView also handles the mobile page and
+    // any outer scrolling ancestor, without changing the horizontal date range.
+    const pane = prompt.closest('.sidescroll');
+    if (pane && pane.clientHeight>0) {
+      prompt.style.setProperty('--review-pane-height',Math.max(120,pane.clientHeight-20)+'px');
+    }
+    const reason = prompt.querySelector('[data-review-reason]');
+    const reasonOpened = reason && previous && key.endsWith('|reason') && previous===key.slice(0,-7);
+    const target = reasonOpened ? reason : prompt;
+    target.scrollIntoView({behavior:'auto',block:reasonOpened?'nearest':'start',inline:'nearest'});
+  }
   blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true }; }
 
   buildData() {
@@ -506,7 +531,7 @@ class Component extends DCLogic {
           }
           setC({ status: 'yes', by: who, when: stamp(), via: 'tap' }, true);
         } else { setC({ status: 'no', by: who, when: stamp(), via: 'tap', reason: '', detail: '' }, false); this.setState({ cf: { ans: 'no', reason: '', detail: '' } }); } } }));
-      return { show: true, aria: 'Confirm ' + name, name, q: P ? 'Do you take ' + name + '?' : 'Med rec: is the patient taking ' + name + '? Verify with the patient, caregiver, or fill history.', pname: who, editLbl: P ? 'Taking it differently? Tell us' : 'Different dose or dates? Update med history', recLbl: T('From the record:', 'From your records:'), recordSays: origOf(M), presLbl: 'Prescribed by:', presSays: presNow(name), ...(() => { const pi = peInfo(name); return { peHas: pi.has && pi.differs, peLbl: T('Patient reported', 'You reported') + (pi.when ? ' (' + pi.when + ')' : '') + ':', peSays: pi.has ? pi.youFull : '' }; })(), hasPrev: !!c, prev: c ? 'Last answer: ' + confText(name) : '',
+      return { show: true, scrollKey:'confirm|'+pid+'|'+ctx+'|'+name+(cur==='no'?'|reason':''), aria: 'Confirm ' + name, name, q: P ? 'Do you take ' + name + '?' : 'Med rec: is the patient taking ' + name + '? Verify with the patient, caregiver, or fill history.', pname: who, editLbl: P ? 'Taking it differently? Tell us' : 'Different dose or dates? Update med history', recLbl: T('From the record:', 'From your records:'), recordSays: origOf(M), presLbl: 'Prescribed by:', presSays: presNow(name), ...(() => { const pi = peInfo(name); return { peHas: pi.has && pi.differs, peLbl: T('Patient reported', 'You reported') + (pi.when ? ' (' + pi.when + ')' : '') + ':', peSays: pi.has ? pi.youFull : '' }; })(), hasPrev: !!c, prev: c ? 'Last answer: ' + confText(name) : '',
         answers, askReason: cur === 'no', openEdit: () => this.setState({ editPop: ctx + '|' + name, confPop: null, peErr: '', pe: peInit(name) }),
         close: () => this.setState({ confPop: null }),
         saveWhy: () => { const d = this.state.cf.detail.trim(); setC(Object.assign({}, this.state.conf[pid][name], { detail: d }), true); } };
@@ -543,7 +568,7 @@ class Component extends DCLogic {
       const update = patch => this.setState({pe:Object.assign({},this.state.pe,patch),peErr:''});
       const normalize = () => update(doseEntry.normalize(this.state.pe));
       const original = origOf(M);
-      return { show: true, aria: 'Review ' + name, name, pname: who, original,
+      return { show: true, scrollKey:'edit|'+pid+'|'+ctx+'|'+name, aria: 'Review ' + name, name, pname: who, original,
         recordPreview:original.split(' · ')[0], statusRadioName:id+'-current-use',
         needsDoseInfo:pe.status === 'active' && !!doseEntry.validate(pe), requireDose:pe.status === 'active',
         saveLabel:'Save & complete review',

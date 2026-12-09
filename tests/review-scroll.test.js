@@ -1,0 +1,47 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const source=fs.readFileSync(require.resolve('../assets/app.js'),'utf8');
+const template=JSON.parse(fs.readFileSync(require.resolve('../assets/app-template.json'),'utf8'));
+function fixture(){
+ let confirmation=null,editor=null;const calls=[];
+ const doc={querySelectorAll(s){const p=s.includes('"edit"')?editor:confirmation;return p?[p]:[];}};
+ const Component=new Function('window','document','DCLogic',source+'\nreturn Component;')({},doc,class{});
+ const app=Object.create(Component.prototype);
+ const prompt=(key,{hidden=false,reason=false}={})=>{
+  const opt={scrollIntoView:o=>calls.push({key:'reason',options:o})};
+  return {getClientRects:()=>hidden?[]:[{}],getAttribute:()=>key,
+   closest:()=>({clientHeight:480}),style:{setProperty:(k,v)=>calls.push({key:'height',property:k,value:v})},
+   querySelector:()=>reason?opt:null,scrollIntoView:o=>calls.push({key,options:o})};
+ };
+ return {app,prompt,calls,setConfirm:v=>{confirmation=v},setEdit:v=>{editor=v}};
+}
+test('scrolls on new confirmation and edit, not on each render, and fits the sidebar',()=>{
+ const x=fixture();
+ x.setConfirm(x.prompt('confirm|dol|list|aspirin'));x.app.componentDidUpdate();
+ assert.equal(x.calls[0].value,'460px');assert.equal(x.calls[1].options.block,'start');
+ x.app.componentDidUpdate();assert.equal(x.calls.length,2);
+ x.setEdit(x.prompt('edit|dol|list|aspirin'));x.app.componentDidUpdate();
+ assert.equal(x.calls[3].key,'edit|dol|list|aspirin');
+ x.app.componentDidUpdate();assert.equal(x.calls.length,4);
+ x.setEdit(null);x.setConfirm(null);x.app.componentDidUpdate();
+ x.setConfirm(x.prompt('confirm|dol|list|aspirin'));x.app.componentDidUpdate();
+ assert.equal(x.calls.length,6);
+});
+test('scrolls newly displayed optional reason into view and ignores hidden prompts',()=>{
+ const x=fixture();
+ x.setConfirm(x.prompt('confirm|dol|list|med'));x.app.componentDidUpdate();
+ x.setConfirm(x.prompt('confirm|dol|list|med|reason',{reason:true}));
+ x.setEdit(x.prompt('edit|dol|list|med',{hidden:true}));
+ x.app.componentDidUpdate();
+ assert.equal(x.calls[3].key,'reason');assert.equal(x.calls[3].options.block,'nearest');
+ x.app.componentDidUpdate();assert.equal(x.calls.length,4);
+});
+test('both timeline and medication-list prompts have scroll markers',()=>{
+ const found=[];
+ function walk(n){if(Array.isArray(n)){n.forEach(walk);return;}if(!n||typeof n!=='object')return;if(n.a?.['data-med-review'])found.push(n.a);if(n.c)walk(n.c)}
+ walk(template);
+ assert.equal(found.length,4);
+ for(const type of ['confirm','edit'])assert.equal(found.filter(x=>x['data-med-review']===type).length,2);
+ assert(found.every(x=>/scrollKey/.test(x['data-review-key'])));
+});
