@@ -27,7 +27,7 @@ async function open({demo=false, data=input, fail=[], missingPatient=false, sign
 test('signed-out landing keeps the supplied title, statement, logo and sign-in link', async()=>{
   const {dom,w,errors}=await open({signedIn:false});
   assert.equal(w.document.querySelector('h1').textContent,'Health Through Time');
-  assert.match(w.document.querySelector('.welcome-statement').textContent,/Your health history, told as a story\./);
+  assert.match(w.document.querySelector('.welcome-statement').textContent,/^Health history, told as a story$/);
   assert.equal(w.document.querySelector('.welcome-brand img').getAttribute('src'),'./assets/logo.png');
   assert.equal(w.document.querySelector('.welcome-links a').getAttribute('href'),'./launch.html');
   assert.equal(w.document.getElementById('app').hidden,true);assert.deepEqual(errors,[]);dom.window.close();
