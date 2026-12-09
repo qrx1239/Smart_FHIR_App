@@ -18,6 +18,7 @@
     ? require('./condition-display.js') : root.HTT_CONDITIONS;
   const testPicker = typeof module !== 'undefined' && module.exports ? require('./test-picker.js') : root.HTT_TESTS;
   const medLinks = typeof module !== 'undefined' && module.exports ? require('./medication-links.js') : root.HTT_MED_LINKS;
+  const medDisplay = typeof module !== 'undefined' && module.exports ? require('./medication-display.js') : root.HTT_MED_DISPLAY;
   function dosageText(d) {
     // Preserve a supplied SIG; structured fields fill in when no SIG is present.
     if (d.text?.trim()) return d.text.trim();
@@ -109,7 +110,7 @@
         (x.category || []).some(c => c.coding?.some(y => y.code === 'problem-list-item')) ? 'prob' : 'enc', i === 0]);
       const sourceName = label(r.code, 'Unnamed condition');
       Object.assign(group, {name: conditionPolicy.patientLabel(r, sourceName), sourceName, code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
-        displayPolicy: conditionPolicy.aggregate(records), shareDiagnosis: conditionPolicy.shareableDiagnosis(records), sourceRecords,
+        displayPolicy: conditionPolicy.aggregate(records), chronicDiagnosis: conditionPolicy.chronicDiagnosis(records), shareDiagnosis: conditionPolicy.shareableDiagnosis(records), sourceRecords,
         status: {v: ['confirmed','provisional','unconfirmed','differential','mixed'].includes(verification) ? (verification === 'differential' ? 'provisional' : verification) : 'unknown', from, by: r.recorder?.display || 'Recorder not supplied', date: r.recordedDate || 'Date not supplied'},
         summary: 'Source status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : '') + (r.recordedDate ? ' · Last recorded ' + r.recordedDate : ''),
         plain: 'Record status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : ''),
@@ -129,19 +130,23 @@
       const name = label(r.medicationCodeableConcept || contained?.code || referenced?.code, r.medicationReference?.display || 'Medication name not supplied');
       const instructions = (r.dosageInstruction || []).map(dosageText).filter(Boolean).join('; ') || 'Directions not supplied';
       const at = remember(r.authoredOn);
+      const context = medDisplay.classify(r, r.medicationCodeableConcept || contained?.code || referenced?.code, lists.Encounter || [], now);
       const details = {t: name + ' · medication order', c: '#067647',
-        l: [['Source', 'MedicationRequest/' + (r.id || 'unknown')], ['Order status', r.status || 'unknown'], ['Order date', r.authoredOn || 'Not supplied'], ['Directions', instructions]],
+        l: [['Source', 'MedicationRequest/' + (r.id || 'unknown')], ['Order status', r.status || 'unknown'], ['Order date', r.authoredOn || 'Not supplied'], ['Directions', instructions]].concat(context.reason ? [['Display context',context.reason]] : []),
         n: 'An order date does not establish when the medicine was taken, dispensed, started, or stopped. Current use has not been confirmed.'};
       const segment = at ? ['order-' + (r.id || medications.size), at, at, instructions, 'on', details] : null;
       const active = r.status === 'active';
       let med = medications.get(name);
       if (!med) {
-        med = {name, active, sub: instructions + ' · ' + (r.status || 'unknown') + ' order', why: (r.reasonCode || []).map(x => label(x)).join('; ') || 'Indication not supplied',
+        med = {name, active, routineActive: false, historyOnly: true, sourceOrders: [], sub: instructions + ' · ' + (r.status || 'unknown') + ' order', why: (r.reasonCode || []).map(x => label(x)).join('; ') || 'Indication not supplied',
           recordText: instructions + ' · ' + (r.status || 'unknown') + ' order · use unconfirmed', rel: 'unk', relWhy: 'The source did not supply a link to a condition.', segs: [], marks: [], conditionKeys: new Set(), conditionReasons: new Map(), hasStatedReason: false, suggestionConcepts: []};
         medications.set(name, med);
       }
       med.active ||= active;
-      if (active) {
+      med.historyOnly &&= !context.routine;
+      med.routineActive ||= active && context.currentEligible;
+      med.sourceOrders.push({resource:r,context});
+      if (active && context.currentEligible) {
         med.sub = instructions + ' · active order';
         med.recordText = instructions + ' · active order · use unconfirmed';
       }
@@ -154,12 +159,13 @@
         if(exact.length===1) {med.conditionKeys.add(exact[0].key);med.conditionReasons.set(exact[0].key,'MedicationRequest.reasonCode matches the condition code in the record.');}
       }
       med.hasStatedReason ||= !!(r.reasonReference?.length || r.reasonCode?.length);
-      if(active) med.suggestionConcepts.push(r.medicationCodeableConcept || contained?.code || referenced?.code);
+      if(active && context.currentEligible) med.suggestionConcepts.push(r.medicationCodeableConcept || contained?.code || referenced?.code);
       presc[name] = r.requester?.display || presc[name] || 'Prescriber not supplied';
     }
     for (const med of medications.values()) {
       med.segs.sort((a, b) => month(a[1]) - month(b[1]));
       if (med.active) med.recordText = med.recordText.replace(/ · [^·]+ order ·/, ' · active order ·');
+      if(med.historyOnly) med.sub = med.sourceOrders[0].context.reason + ' · source status: ' + [...new Set(med.sourceOrders.map(x=>x.resource.status || 'unknown'))].join(', ');
       const linked = conditions.filter(c => med.conditionKeys.has(c.key));
       if (linked.length) {
         med.rel = 'doc'; med.relWhy = med.conditionReasons.get(linked[0].key);
@@ -167,7 +173,7 @@
         for (const c of linked.slice(1)) c.meds.push({name: med.name, ref: true, rel: 'doc', relWhy: med.conditionReasons.get(c.key)});
       } else {
         other.meds.push(med);
-        if(med.active && !med.hasStatedReason) for(const c of conditions) {
+        if(med.routineActive && !med.hasStatedReason) for(const c of conditions) {
           if(!c.displayPolicy.main) continue;
           const sources=medLinks.matches(med.suggestionConcepts,c.sourceRecords.map(x=>x.resource));
           if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'Possible match based on the recorded medicine. The prescription does not state this reason; review it with your care team.',matchSources:sources});

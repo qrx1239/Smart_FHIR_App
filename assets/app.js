@@ -884,7 +884,7 @@ class Component extends DCLogic {
       }
       if (expanded) {
         const groups = (s.groups || []).concat(['Other']);
-        const medNames = MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === s.key));
+        const medNames = MEDORDER.filter((n) => !MEDS[n].historyOnly && MEDS[n].links.some((l) => l.key === s.key));
         const extMeds = ext.filter((k) => k.indexOf('med:') === 0).map((k) => k.slice(4)).filter((n) => MEDS[n] && medNames.indexOf(n) < 0);
         let list = medNames.concat(extMeds).filter((n) => hid.indexOf('med:' + n) < 0);
         if (s.groups) list = list.map((n, i) => ({ n, i, g: groups.indexOf(MEDS[n].group) >= 0 ? groups.indexOf(MEDS[n].group) : groups.length - 1 })).sort((a, b) => a.g - b.g || a.i - b.i).map((x) => x.n);
@@ -903,14 +903,14 @@ class Component extends DCLogic {
       }
       const histOn = st.histOpen === s.key;
       const hq = st.histQ.trim().toLowerCase();
-      const linkedHere = MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === s.key));
+      const linkedHere = MEDORDER.filter((n) => !MEDS[n].historyOnly && MEDS[n].links.some((l) => l.key === s.key));
       const shownLinkedHere = linkedHere.filter(n=>hid.indexOf('med:'+n)<0);
       const hiddenMatches = linkedHere.filter(n=>hid.indexOf('med:'+n)>=0 && MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug'));
       const extHere = ext.filter((k) => k.indexOf('med:') === 0).map((k) => k.slice(4));
       const histItems = !histOn ? [] : MEDORDER.map((n) => {
         const M = MEDS[n], segsM = M.segs.filter((g2) => g2[4] !== 'gap');
         const first = segsM.length ? MI(segsM[0][1][0], segsM[0][1][1]) : null, lastSeg = segsM[segsM.length - 1];
-        const status = M.active ? 'Active' + (first !== null ? ' · since ' + ML(first) : '') : 'Stopped' + (lastSeg && lastSeg[2] ? ' ' + ML(MI(lastSeg[2][0], lastSeg[2][1])) : '') + (first !== null ? ' · started ' + ML(first) : '');
+        const status = window.HTT_RECORD ? (M.historyOnly ? M.sub : 'Source order status: ' + [...new Set((M.sourceOrders || []).map(x=>x.resource.status || 'unknown'))].join(', ')) + (first !== null ? ' · first recorded ' + ML(first) : '') : M.active ? 'Active' + (first !== null ? ' · since ' + ML(first) : '') : 'Stopped' + (lastSeg && lastSeg[2] ? ' ' + ML(MI(lastSeg[2][0], lastSeg[2][1])) : '') + (first !== null ? ' · started ' + ML(first) : '');
         const under = M.links.length ? 'Under: ' + M.links.map((l) => condName(l.key)).join(', ') : 'Not assigned to a condition';
         const present = linkedHere.indexOf(n) >= 0 || extHere.indexOf(n) >= 0;
         return { name: n, status, statusColor: M.active ? '#067647' : '#912018', under, present, action: present ? 'Already here · show it' : '+ Add to this view', actionColor: present ? '#475467' : '#6941C6',
@@ -1244,13 +1244,13 @@ class Component extends DCLogic {
       if (byClin) return { text: T('✓ Verified by clinician', '✓ Care team checked'), style: 'background:#EEF4FF;color:#3538CD;border:1px solid #C7D7FE', edge: '#444CE7', color: '#3538CD' };
       return { text: T('✓ Patient confirmed', '✓ Confirmed by you'), style: 'background:#ECFDF3;color:#067647;border:1px solid #ABEFC6', edge: '#079455', color: '#067647' }; };
     const doseOf = (n) => { const M = MEDS[n], PE0 = (st.pedit[pid] || {})[n]; if (PE0) return pfd(PE0.dose) || 'Dose not given'; const sg = M.segs.filter((g2) => g2[4] !== 'gap'); const l0 = sg[sg.length - 1]; return pfd((l0 && l0[3]) || M.sub); };
-    const isCurrent = (n) => { const PE0 = (st.pedit[pid] || {})[n]; return PE0 ? PE0.status === 'active' : MEDS[n].active; };
+    const isCurrent = (n) => { const M=MEDS[n], PE0 = (st.pedit[pid] || {})[n]; return !M.historyOnly && (PE0 ? PE0.status === 'active' : (M.routineActive ?? M.active)); };
     const mkItem = (n) => {
       const open = st.confPop === 'list|' + n, stx = statusOf2(n);
       const cp = open ? confPopFor(n, 'list') : null, editing = st.editPop === 'list|' + n, ep = editing ? editPopFor(n, 'list') : null;
       const cpop = confPopFor(n, 'list'), epop = editPopFor(n, 'list');
       const pi = peInfo(n);
-      return { isMed: true, isHead: false, isToggle: false, name: n, caFlagged: !P && !!FLG['med:' + n], caNoted: !P && !!(CAN['med:' + n] || []).length, dose: doseOf(n), pres: (() => { const pv = presNow(n); return /not listed/i.test(pv) ? pv : 'Prescribed by ' + pv; })(), peHas: pi.has && pi.differs, peNote: pi.has ? T('Patient reported', 'You reported') + (pi.when ? ' ' + pi.when : '') : '', recNote: pi.has ? T('From the record: ', 'From your records: ') + pi.recDose : '', statusText: stx.text, statusStyle: stx.style, edge: stx.edge, bg: open || editing ? '#F9FAFB' : '#fff', cpop, epop,
+      return { isMed: true, isHead: false, isToggle: false, name: n, caFlagged: !P && !!FLG['med:' + n], caNoted: !P && !!(CAN['med:' + n] || []).length, dose: (MEDS[n].historyOnly ? MEDS[n].sub + ' · ' : '') + doseOf(n), pres: (() => { const pv = presNow(n); return /not listed/i.test(pv) ? pv : 'Prescribed by ' + pv; })(), peHas: pi.has && pi.differs, peNote: pi.has ? T('Patient reported', 'You reported') + (pi.when ? ' ' + pi.when : '') : '', recNote: pi.has ? T('From the record: ', 'From your records: ') + pi.recDose : '', statusText: stx.text, statusStyle: stx.style, edge: stx.edge, bg: open || editing ? '#F9FAFB' : '#fff', cpop, epop,
         open: open || editing, openStr: String(open || editing),
         toggle: () => this.setState(open || editing ? { confPop: null, editPop: null } : { confPop: 'list|' + n, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '' }),
         q: P ? 'Do you take ' + n + '?' : 'Is the patient taking ' + n + '?', answers: cp ? cp.answers : [], askReason: !!(cp && cp.askReason), saveWhy: cp ? cp.saveWhy : null, close: () => this.setState({ confPop: null, editPop: null }),
@@ -1274,6 +1274,7 @@ class Component extends DCLogic {
       procs: ['#F2F4F7', '#475467', '#1D2939', '#D0D5DD'], vax: ['#E6F4F1', '#0F766E', '#0F5C55', '#A7D8CF'], visits: ['#FEF3F2', '#B42318', '#912018', '#FECDCA'], changed: ['#EEF4FF', '#444CE7', '#2D31A6', '#C7D7FE'] };
     const topic = TOPICS.some((t) => t[0] === st.sTopic) ? st.sTopic : 'meds', tc = TCOL[topic] || TCOL.conds, topicLabel0 = TOPICS.find((t) => t[0] === topic)[1];
     const CONDS = ALL.filter((c) => !c.unassigned && c.key !== 'ua');
+    const CHRONIC_CONDS=CONDS.filter(c=>window.HTT_RECORD ? c.chronicDiagnosis===true : !c.custom && window.HTT_CONDITIONS.chronicDiagnosis([{resourceType:'Condition',code:{coding:[{system:'http://hl7.org/fhir/sid/icd-10-cm',code:c.code}]}}]));
     const firstOf = (c) => { const ms = (c.dx || []).map((d) => MI(d[0][0], d[0][1])).sort((a, b) => a - b); return ms.length ? ms[0] : null; };
     const labFlag = (L, v) => (L.hi != null && v > L.hi ? 'High' : L.lo != null && v < L.lo ? 'Low' : '');
     const lastVal = (L) => L.vals[L.vals.length - 1];
@@ -1362,7 +1363,7 @@ class Component extends DCLogic {
     const uTagStyle = (u) => (u.src === 'pt' ? 'background:#FDF2FA;color:#C11574;border:1px solid #FCCEEE' : 'background:#F2F4F7;color:#1D2939;border:1px solid #D0D5DD');
     const uM = (u) => { const d = u.vals.date; if (!d) return null; const pp2 = d.split('-'); return MI(+pp2[0], +pp2[1]); };
     const DATA = {
-      conds: uOf('conds').map((u) => item({ name: u.vals.name, sub: T('Not in the record', 'Not in your records yet') + (u.vals.date ? ' · started ' + fullD(u.vals.date) : '') + (u.vals.note ? ' · ' + u.vals.note : ''), tag: uTag(u), tagStyle: uTagStyle(u), edge: '#DD2590', open: openSD('uadd', u.id) })).concat(CONDS.map((c) => { const so = statusOf(c), f = firstOf(c); return item({ name: c.name, sub: f != null ? T('From record: ', 'From your records: ') + ML(f) : T('No date in record', 'No date listed'), tag: so.icon + ' ' + so.label, tagStyle: so.style, edge: '#1D2939', open: openSD('cond', c.key) }); })),
+      conds: CHRONIC_CONDS.map((c) => { const so = statusOf(c), f = firstOf(c); return item({ name: c.name, sub: f != null ? T('From record: ', 'From your records: ') + ML(f) : T('No date in record', 'No date listed'), tag: so.icon + ' ' + so.label, tagStyle: so.style, edge: '#1D2939', open: openSD('cond', c.key) }); }),
       tests: (LABS.length ? [head('Lab results')] : []).concat(LABS.map((L) => { const v = lastVal(L), fl = labFlag(L, v[2]); return item({ name: L.name, sub: v[2] + ' ' + L.unit + ' · ' + ML(MI(v[0], v[1])) + (L.ref ? ' · ref ' + L.ref : ''), tag: fl, tagStyle: TAGS.warn, edge: '#EAAA08', open: openSD('lab', L.key) }); }))
         .concat(IMGORDER.length ? [head(T('Imaging', 'Scans'))] : []).concat(IMGORDER.slice().sort((a, b) => IMGS[b].m - IMGS[a].m).map((id) => { const I = IMGS[id]; return item({ name: I.name, sub: ML(I.m) + (I.res ? ' · ' + (P && I.plain ? I.plain : I.res) : ''), edge: '#667085', open: openSD('img', id) }); })),
       visits: uOf('visits').map((u) => item({ name: u.vals.kind + ': ' + u.vals.name, sub: (u.vals.date ? fullD(u.vals.date) : 'Date not given') + (u.vals.place ? ' · ' + u.vals.place : ''), tag: uTag(u), tagStyle: uTagStyle(u), edge: '#DD2590', open: openSD('uadd', u.id) })).concat(ACUTE.slice().sort((a, b) => b.m - a.m).map((e) => item({ name: e.name, sub: ENC[e.type][0] + ' · ' + ML(e.m) + (e.stay && e.type === 'hosp' ? ' · ' + e.stay : ''), edge: ENC[e.type][1], open: () => this.setState({ picked: e.id, hover: e.id, rTab: 'details', sDet: null }) }))),
@@ -1371,7 +1372,7 @@ class Component extends DCLogic {
     const tItems = DATA[topic] || [];
     if (window.HTT_RECORD && topic === 'visits') (PT.otherVisits || []).forEach(e => tItems.push(item({name: e.name, sub: [e.date || 'Date not supplied', e.result].filter(Boolean).join(' · '), tag: 'From sandbox', edge: '#475467', open: openSD('fhir', e.id)})));
 
-    const tNotes = { allergies: window.HTT_RECORD ? 'Allergies returned by the sandbox, plus anything added during this session.' : T('Allergies entered in this app. Each shows who added it and when.', 'Allergies you or your care team added. Each shows who added it and when.'), story: T('A short summary for each condition, built from the record.', 'A short summary of each health condition, in plain words. Tap one to read it.'), conds: 'All recorded conditions and findings, including entries outside the main timeline. Select one for details.', tests: T('All lab and imaging results, newest first. Click a name for its history or details.', 'Your lab results and scans, newest first. Tap a name for more.'), visits: T('Hospital stays, ER and urgent care visits.', 'Your hospital stays, ER and urgent care visits.') };
+    const tNotes = { allergies: window.HTT_RECORD ? 'Allergies returned by the sandbox, plus anything added during this session.' : T('Allergies entered in this app. Each shows who added it and when.', 'Allergies you or your care team added. Each shows who added it and when.'), story: T('A short summary for each condition, built from the record.', 'A short summary of each health condition, in plain words. Tap one to read it.'), conds: 'Chronic diagnoses from your records. Other source entries remain under Show all recorded conditions.', tests: T('All lab and imaging results, newest first. Click a name for its history or details.', 'Your lab results and scans, newest first. Tap a name for more.'), visits: T('Hospital stays, ER and urgent care visits.', 'Your hospital stays, ER and urgent care visits.') };
 
     // ---- date-grouped records (tests, procedures, vaccinations)
     const DATED = topic === 'tests' || topic === 'procs' || topic === 'vax';
@@ -1419,9 +1420,9 @@ class Component extends DCLogic {
     const inDet = st.rTab === 'details', inSD = !inDet && !!sd, inRev = !inDet && !inSD && !!st.revOpen, inList = !inDet && !inSD && !inRev;
     const backTo = (inDet || inSD) && st.revOpen ? T('Reviews', 'Review') : topic === 'story' ? 'all stories' : topic === 'visits' ? 'hospitalizations and visits' : topicLabel0;
     // Sharing uses confirmed diagnoses, independently of timeline display preferences.
-    const shareDiagnoses = CONDS.filter(c => window.HTT_RECORD ? c.shareDiagnosis === true : !c.custom && c.status.v === 'confirmed');
+    const shareDiagnoses = CHRONIC_CONDS.filter(c => window.HTT_RECORD ? c.shareDiagnosis === true : !c.custom && c.status.v === 'confirmed');
     const SHARE_CATS = [['meds', 'Medications', shareItems.map((m) => ({ name: m.name, sub: m.dose, right: m.statusText, color: m.statusColor }))],
-      ['conds', 'Diagnoses', shareDiagnoses.map(c => ({name:c.name,sub:(c.sourceRecords || []).length && c.sourceRecords.every(r=>['resolved','inactive','remission'].includes(r.clinical)) ? 'Past diagnosis' : '',right:'Confirmed in record',color:'#344054'}))], ['allergies', 'Allergies', ALG.map((a) => ({ name: a.name, sub: (a.kind || 'Allergy') + (a.reaction ? ' · ' + a.reaction : ''), right: a.reaction ? '' : 'Reaction not recorded', color: '#475467' }))],
+      ['conds', 'Chronic diagnoses', shareDiagnoses.map(c => ({name:c.name,sub:(c.sourceRecords || []).length && c.sourceRecords.every(r=>['resolved','inactive','remission'].includes(r.clinical)) ? 'Past diagnosis' : '',right:'Confirmed in record',color:'#344054'}))], ['allergies', 'Allergies', ALG.map((a) => ({ name: a.name, sub: (a.kind || 'Allergy') + (a.reaction ? ' · ' + a.reaction : ''), right: a.reaction ? '' : 'Reaction not recorded', color: '#475467' }))],
       ['tests', 'Lab results', uOf('tests').map((u) => ({ name: u.vals.name, sub: [[u.vals.value, u.vals.unit].filter(Boolean).join(' '), fullD(u.vals.date)].filter(Boolean).join(' · '), right: uTag(u), color: '#C11574' })).concat(LABS.map((L) => { const v = lastVal(L); return { name: L.name, sub: v[2] + ' ' + L.unit + ' · ' + ML(MI(v[0], v[1])), right: labFlag(L, v[2]), color: '#B54708' }; }))],
       ['procs', 'Procedures and devices', uOf('procs').map((u) => ({ name: u.vals.name, sub: [fullD(u.vals.date), u.vals.detail].filter(Boolean).join(' · '), right: uTag(u), color: '#C11574' }))], ['vax', 'Vaccinations', uOf('vax').map((u) => ({ name: u.vals.name, sub: [fullD(u.vals.date), u.vals.dose].filter(Boolean).join(' · '), right: uTag(u), color: '#C11574' }))],
       ['visits', 'Hospitalizations and urgent care visits', uOf('visits').map((u) => ({ name: u.vals.kind + ': ' + u.vals.name, sub: fullD(u.vals.date), right: uTag(u), color: '#C11574' })).concat(ACUTE.slice().sort((a, b) => b.m - a.m).map((e) => ({ name: e.name, sub: ENC[e.type][0] + ' · ' + ML(e.m), right: '', color: '#344054' })))]];
@@ -1502,7 +1503,7 @@ class Component extends DCLogic {
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
       medItems, medListNote: T('Select a medication to verify it at med rec, see details, or update med history. You don’t need to wait for the patient to confirm.', 'Select a medicine to review how you take it.'),
-      togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide other medication orders' : '▸ Show other medication orders (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
+      togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
       shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => this.setState({ shareOpen: !this.state.shareOpen }), shareItems, shareCount: shareItems.length,
       signedInAs: P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
       viewBarBg: P ? '#1570EF' : '#1D2939', viewBarFill: '#FFFFFF', viewTitle: P ? 'Patient view' : 'Clinician view', viewIcon: P ? '' : '🩺',
@@ -1542,14 +1543,14 @@ class Component extends DCLogic {
       showMainConditions: () => this.setState({conditionMode:'main'}), showAllConditions: () => this.setState({conditionMode:'all'}),
       conditionTotal: conditionOptions.length, conditionShown: visibleConditions.length,
       conditionHidden: conditionOptions.length - visibleConditions.length,
-      conditionSummary: visibleConditions.length + ' of ' + conditionOptions.length + ' recorded conditions shown. Other entries remain available in Health conditions.',
+      conditionSummary: visibleConditions.length + ' of ' + conditionOptions.length + ' recorded conditions shown. Use Show all recorded conditions for other source entries.',
       conditionChooser: !!st.conditionChooser, conditionChooserStr: String(!!st.conditionChooser),
       toggleConditionChooser: () => this.setState({conditionChooser: !this.state.conditionChooser}),
       closeConditionChooser: () => this.setState({conditionChooser:false}), conditionGroups, conditionQuery: st.conditionQuery,
       onConditionQuery: e => this.setState({conditionQuery:e.target.value}), conditionSearchEmpty: !conditionGroups.length,
       resetConditionChoices: () => { const prefs=Object.assign({},this.state.conditionPrefs,{[pid]:{}}); persistConditionPrefs(prefs); this.setState({conditionPrefs:prefs,conditionMode:'main'}); },
       conditionEmpty: visibleConditions.length === 0,
-      conditionEmptyText: conditionOptions.length ? 'No common ongoing diagnoses are selected. You can choose conditions to display or see your full list in Health conditions.' : 'No condition records were returned. Check Record availability for details.',
+      conditionEmptyText: conditionOptions.length ? 'No common ongoing diagnoses are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
       tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose what to show'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose what to show to add test results to a condition’s timeline. This changes your view only.' : 'To get you started, we’ve added a few lab tests related to each condition. You can change them anytime.',
           howBars: 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
           legVisit: 'Visit', legDx: 'Recorded condition', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
@@ -1578,7 +1579,7 @@ class Component extends DCLogic {
       showShl: P && !!PT.shl, shlDone: !!st.shlDone[pid], shlNotDone: !st.shlDone[pid], shlSrc: PT.shl ? PT.shl.src : '',
       addShl: () => { const sh = PT.shl, when = stamp(), add = {}; sh.meds.forEach((n) => { if (!(this.state.conf[pid] || {})[n]) add[n] = { status: 'yes', by: 'Patient-shared record', when, via: 'shl', src: sh.src }; });
         this.setState({ conf: Object.assign({}, this.state.conf, { [pid]: Object.assign({}, this.state.conf[pid], add) }), shlDone: Object.assign({}, this.state.shlDone, { [pid]: true }) }); },
-      needConfN: MEDORDER.filter((n) => MEDS[n].active && (!CONF[n] || CONF[n].status === 'unsure') && MEDS[n].segs.some((g2) => g2[4] !== 'gap' && !g2[2])).length,
+      needConfN: MEDORDER.filter((n) => isCurrent(n) && (!CONF[n] || CONF[n].status === 'unsure') && MEDS[n].segs.some((g2) => g2[4] !== 'gap' && !g2[2])).length,
       histHead: T('Add from medication history to', 'Show a past medicine in'), histQ: st.histQ, onHistQ: (e) => this.setState({ histQ: e.target.value }),
       histSearchLbl: T('Search current and stopped medicines', 'Search your medicines'),
       histNote: T('Shows the medicine in this table only, for comparison. Its source, indication, dates, and review status stay the same. “Added to view” doesn’t mean it’s wrong, off-label, new, or patient-reported.', 'This only changes what this card shows. It doesn’t change your medical record.'),

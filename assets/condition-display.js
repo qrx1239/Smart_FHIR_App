@@ -32,8 +32,13 @@
   };
   const MAIN_SNOMED = new Set(Object.keys(COMMON_NAMES));
   const CONTEXT_SNOMED = new Set(["423315002", "314529007", "160904001", "266948004", "160903007", "73438004", "66383009", "278588009", "741062008", "224299000", "105531004", "160968000", "422650009"]);
-  // Explicit diagnosis starter set; separate from the narrower default timeline selection.
-  const DIAGNOSIS_SNOMED = new Set(["109838007", "124171000119105", "126906006", "127013003", "128613002", "1501000119109", "1551000119108", "15777000", "185086009", "195662009", "195967001", "201834006", "22298006", "230265002", "230690007", "233678006", "239872002", "239873007", "254632001", "254637007", "26929004", "314994000", "363406005", "368581000119106", "370143000", "38341003", "401303003", "414545008", "422034002", "424132000", "431855005", "431856006", "44054006", "443165006", "444814009", "49436004", "53741008", "55822004", "59621000", "64859006", "67811000119102", "69896004", "83664006", "84757009", "88805009", "90781000119102", "91302008", "92691004", "93761005", "94260004"]);
+  // Curated chronic-disease presentation set; acute events and risk/status findings are excluded.
+  const CHRONIC_SNOMED = new Set([...MAIN_SNOMED].filter(c=>c!=='15777000').concat([
+    '26929004','230265002','84757009','128613002','127013003','422034002','368581000119106',
+    '1551000119108','90781000119102','1501000119109','92691004','93761005','94260004',
+    '109838007','126906006','254632001','254637007','314994000','363406005','424132000','67811000119102'
+  ]));
+  const CHRONIC_ICD = /^(?:E10|E11|E13|I10|I11|I12|I13|I25|I48|I50|I69|N18|J44|J45|E78|E03|F32|F33|F41|M05|M06|M1[5-9]|M81|G30|G40|G43\.7[0-9]*|C18|C19|C20|C34|C61|C78\.5)(?:\.[0-9A-Z]+)?$/i;
   const SYSTEM = 'http://snomed.info/sct';
   const ICD = 'http://hl7.org/fhir/sid/icd-10-cm';
   const system = s => (s || '').replace(/^https:/, 'http:').replace(/\/$/, '');
@@ -70,15 +75,19 @@
     if (supported) return {group:'main',label:'Main health condition',main:true};
     return {group:'other',label:'Other recorded information',main:false};
   }
-  function shareableDiagnosis(records) {
-    return records.length > 0 && records.every(r => {
-      if(r.resourceType !== 'Condition') return false;
-      const verification=(r.verificationStatus?.coding || []).filter(c=>!c.system || system(c.system)==='http://terminology.hl7.org/CodeSystem/condition-ver-status').map(c=>c.code);
-      if(!verification.length || verification.some(c=>c!=='confirmed')) return false;
+  function chronicDiagnosis(records) {
+    return records.length>0 && records.every(r=>{
+      if(r.resourceType!=='Condition') return false;
       const codes=r.code?.coding || [];
       if(codes.some(c=>system(c.system)===SYSTEM && CONTEXT_SNOMED.has(c.code))) return false;
-      // ICD-10-CM disease/injury codes; no symptom (R), status/social/history (Z), or procedure code systems.
-      return codes.some(c=>system(c.system)===SYSTEM && DIAGNOSIS_SNOMED.has(c.code)) || codes.some(c=>system(c.system)===ICD && /^[A-QST][0-9]{2}(?:\.[0-9A-Z]+)?$/i.test(c.code));
+      return codes.some(c=>system(c.system)===SYSTEM && CHRONIC_SNOMED.has(c.code)) || codes.some(c=>
+        system(c.system)===ICD && CHRONIC_ICD.test(c.code || '') && !/^I25\.2$/i.test(c.code));
+    });
+  }
+  function shareableDiagnosis(records) {
+    return chronicDiagnosis(records) && records.every(r=>{
+      const verification=(r.verificationStatus?.coding || []).filter(c=>!c.system || system(c.system)==='http://terminology.hl7.org/CodeSystem/condition-ver-status').map(c=>c.code);
+      return verification.length>0 && verification.every(c=>c==='confirmed');
     });
   }
   function aggregate(records) {
@@ -87,7 +96,7 @@
     if(main) return {group:'main',label:'Main health condition',main:true};
     return policies.every(p=>p.group==='history') ? {group:'history',label:'Past or inactive condition',main:false} : {group:'other',label:'Other recorded information',main:false};
   }
-  const api={identity,classify,aggregate,patientLabel,shareableDiagnosis,commonNames:COMMON_NAMES};
+  const api={identity,classify,aggregate,patientLabel,chronicDiagnosis,shareableDiagnosis,commonNames:COMMON_NAMES};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.HTT_CONDITIONS=api;
 })(typeof window==='undefined'?globalThis:window);

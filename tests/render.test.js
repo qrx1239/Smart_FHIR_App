@@ -20,7 +20,7 @@ async function open({demo=false, data=input, fail=[], missingPatient=false, sign
       requests.push({url,opts});const type=url.split('?')[0];if(fail.includes(type)) throw Error('Access denied');return data[type]||[];
     }};
   }}};
-  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
+  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','medication-display.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
   await settle();
   return {dom,w,errors,requests};
 }
@@ -144,15 +144,15 @@ test('display preferences persist for the same patient and do not apply to anoth
   const otherData={Condition:displayFixture.Condition.map(c=>({...c,subject:{reference:'Patient/'+other.id}}))};
   state=await open({data:otherData,patientRecord:other,storedChoices});assert(!cardNames(state.w).some(n=>n.includes('employment')));state.dom.window.close();
 });
-test('all source conditions remain in the information panel and can be revealed on the timeline',async()=>{
+test('Health conditions shows only coded chronic diagnoses while source entries remain accessible',async()=>{
   const {dom,w,errors}=await open({data:displayFixture});
   const select=w.document.querySelector('#sidecard select');select.value='conds';select.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
-  assert.match(w.document.getElementById('sidecard').textContent,/Full-time employment/);
-  const sourceButton=[...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('Full-time employment'));
-  sourceButton.click();await settle();
-  assert.match(w.document.getElementById('sidecard').textContent,/Condition\/employment/);
-  button(w,'Show on timeline').click();await settle();
-  assert(cardNames(w).some(n=>n.includes('employment')));assert.deepEqual(errors,[]);dom.window.close();
+  const panel=w.document.getElementById('sidecard');
+  assert.match(panel.textContent,/Type 2 diabetes/);assert.doesNotMatch(panel.textContent,/Full-time employment|Fractured dental filling/);
+  button(w,'Show all recorded conditions').click();await settle();
+  assert(cardNames(w).some(n=>n.includes('employment')));assert(cardNames(w).some(n=>n.includes('dental')));
+  assert.doesNotMatch(panel.textContent,/Full-time employment|Fractured dental filling/);
+  assert.deepEqual(errors,[]);dom.window.close();
 });
 test('previously saved custom views retain condition selections after entries are combined',async()=>{
   const key='htt-views:'+encodeURIComponent('https://example.org/fhir|'+patient.id);
@@ -230,17 +230,40 @@ test('connected app opens on the Last 5 years preset while older records stay av
 });
 test('shared diagnosis section excludes findings and context even when shown on the timeline',async()=>{
   const c=(id,code,text,clinical='active',verification='confirmed')=>({...input.Condition[0],id,code:{text,coding:[{system:'http://snomed.info/sct',code}]},clinicalStatus:{coding:[{code:clinical}]},verificationStatus:{coding:[{code:verification}]}});
-  const data={...input,Condition:[...input.Condition,c('employment','160903007','Full-time employment (finding)'),c('bmi','162864005','Body mass index 30+ - obesity (finding)'),c('procedure','103697008','Patient referral for dental care (procedure)'),c('mi','22298006','Myocardial infarction (disorder)','resolved'),c('possible','59621000','Possible hypertension','active','provisional')]};
+  const data={...input,Condition:[...input.Condition,c('employment','160903007','Full-time employment (finding)'),c('bmi','162864005','Body mass index 30+ - obesity (finding)'),c('procedure','103697008','Patient referral for dental care (procedure)'),c('mi','22298006','Myocardial infarction (disorder)','resolved'),c('past-asthma','195967001','Asthma (disorder)','resolved'),c('possible','59621000','Possible hypertension','active','provisional')]};
   const {dom,w,errors}=await open({data});
   button(w,'Show all recorded conditions').click();await settle();
   assert.match(cardNames(w).join(' '),/employment/);
   button(w,'Share my health information').click();await settle();
   const dialog=w.document.querySelector('[role="dialog"]'),diagnoses=dialog.querySelector('[data-share-kind="conds"]');assert(diagnoses);
-  assert.match(diagnoses.textContent,/Type 2 diabetes/);assert.match(diagnoses.textContent,/Myocardial infarction/);assert.match(diagnoses.textContent,/Past diagnosis/);
-  assert.doesNotMatch(diagnoses.textContent,/employment|Body mass|referral|Possible hypertension/);
+  assert.match(diagnoses.textContent,/Type 2 diabetes/);assert.match(diagnoses.textContent,/Asthma/);assert.match(diagnoses.textContent,/Past diagnosis/);
+  assert.doesNotMatch(diagnoses.textContent,/employment|Body mass|referral|Possible hypertension|Myocardial infarction/);
   assert.match(dialog.querySelector('[data-share-kind="meds"]').textContent,/Example medicine A/);
-  const toggle=[...dialog.querySelectorAll('button')].find(b=>b.getAttribute('role')==='checkbox'&&b.textContent.includes('Diagnoses'));toggle.click();await settle();
+  const toggle=[...dialog.querySelectorAll('button')].find(b=>b.getAttribute('role')==='checkbox'&&b.textContent.includes('Chronic diagnoses'));toggle.click();await settle();
   assert.equal(dialog.querySelector('[data-share-kind="conds"]'),null);toggle.click();await settle();
   assert.doesNotMatch(dialog.querySelector('[data-share-kind="conds"]').textContent,/employment|Body mass|referral/);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('hospital medicines stay out of default tables, current list and share while ongoing infusions stay visible',async()=>{
+  const rx=name=>({text:name,coding:[{system:'http://www.nlm.nih.gov/research/umls/rxnorm',code:'fixture',display:name}]});
+  const order=(id,name,extra={})=>({...input.MedicationRequest[0],id,medicationCodeableConcept:rx(name),...extra});
+  const data={...input,MedicationRequest:[...input.MedicationRequest,
+    order('bival','Bivalirudin 250 MG Injection'),
+    order('tpa','Alteplase 100 MG Injection'),
+    order('clinic','Example ongoing IV infusion',{category:[{coding:[{system:'http://terminology.hl7.org/CodeSystem/medicationrequest-category',code:'outpatient'}]}],dosageInstruction:[{text:'Infuse every four weeks'}]})]};
+  const {dom,w,errors}=await open({data});
+  const panel=w.document.getElementById('sidecard');
+  assert.doesNotMatch(panel.textContent,/Bivalirudin|Alteplase/);assert.match(panel.textContent,/Example ongoing IV infusion/);
+  const cards=[...w.document.querySelectorAll('[id^="card-"]')].map(x=>x.textContent).join(' ');
+  assert.doesNotMatch(cards,/Bivalirudin|Alteplase/);assert.match(cards,/Example ongoing IV infusion/);
+  button(w,'Share my health information').click();await settle();
+  const shared=w.document.querySelector('[data-share-kind="meds"]');
+  assert.doesNotMatch(shared.textContent,/Bivalirudin|Alteplase/);assert.match(shared.textContent,/Example ongoing IV infusion/);
+  button(w,'Close ✕').click();await settle();
+  const history=[...w.document.querySelectorAll('#sidecard button')].find(b=>b.textContent.includes('Show treatment and medication history'));
+  assert(history);history.click();await settle();
+  assert.match(w.document.getElementById('sidecard').textContent,/Bivalirudin/);assert.match(w.document.getElementById('sidecard').textContent,/Acute or procedure medication/);
+  // Excluding hospital orders from current use must not change their source status.
+  assert.match(w.document.getElementById('sidecard').textContent,/source status: active/);
   assert.deepEqual(errors,[]);dom.window.close();
 });

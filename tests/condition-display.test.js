@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {classify,patientLabel,shareableDiagnosis}=require('../assets/condition-display.js');
+const {classify,patientLabel,chronicDiagnosis,shareableDiagnosis}=require('../assets/condition-display.js');
 const {mapRecord}=require('../assets/fhir-data.js');
 const {patient,input,subject}=require('./fixtures.js');
 const snomed=(id,code,name,clinical='active',extra={})=>({resourceType:'Condition',id,subject,
@@ -94,7 +94,7 @@ test('sharing excludes confirmed context, BMI findings, procedures and unknown c
 });
 test('sharing includes confirmed medical diagnoses and preserves past diagnoses',()=>{
   assert.equal(shareableDiagnosis([hypertension]),true);
-  assert.equal(shareableDiagnosis([snomed('mi','22298006','Myocardial infarction','resolved')]),true);
+  assert.equal(shareableDiagnosis([snomed('asthma','195967001','Asthma','resolved')]),true);
 });
 test('sharing does not turn provisional, missing or conflicting verification into a diagnosis',()=>{
   const possible={...hypertension,verificationStatus:{coding:[{code:'provisional'}]}};
@@ -107,4 +107,18 @@ test('ICD diagnosis sharing checks the namespace and excludes symptom and status
   assert.equal(shareableDiagnosis([r('I10')]),true);assert.equal(shareableDiagnosis([r('E11.9')]),true);
   assert.equal(shareableDiagnosis([r('Z56.0')]),false);assert.equal(shareableDiagnosis([r('R79.9')]),false);
   assert.equal(shareableDiagnosis([{...r('I10'),code:{coding:[{system:'http://example.org/procedures',code:'I10'}]}}]),false);
+});
+
+test('chronic-only list rejects acute diagnoses and non-disease findings regardless of labels',()=>{
+  for(const r of [employment,dental,snomed('gingivitis','66383009','Gingivitis'),snomed('mi','22298006','Heart attack'),snomed('stroke','230690007','Stroke'),snomed('infection','444814009','Viral sinusitis'),snomed('sepsis','91302008','Sepsis'),snomed('risk','15777000','Prediabetes'),snomed('bmi','162864005','BMI')]) {
+    assert.equal(chronicDiagnosis([r]),false);assert.equal(shareableDiagnosis([r]),false);
+  }
+  assert.equal(chronicDiagnosis([hypertension]),true);
+  assert.equal(chronicDiagnosis([snomed('cancer','254637007','Non-small cell lung cancer')]),true);
+  assert.equal(chronicDiagnosis([{...hypertension,code:{text:'Hypertension'}}]),false);
+  assert.equal(chronicDiagnosis([{...hypertension,resourceType:'Procedure'}]),false);
+  const icd=code=>({...hypertension,code:{coding:[{system:'http://hl7.org/fhir/sid/icd-10-cm',code}]}});
+  for(const code of ['E11.9','I10','N18.3','J45.909','G43.709','C34.90']) assert.equal(chronicDiagnosis([icd(code)]),true,code);
+  for(const code of ['I21.9','I25.2','A41.9','J02.9','K05.1','Z56.0','R73.03','not-a-code']) assert.equal(chronicDiagnosis([icd(code)]),false,code);
+  assert.equal(chronicDiagnosis([{...employment,code:{...employment.code,text:'Diabetes'}}]),false);
 });

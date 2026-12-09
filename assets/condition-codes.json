@@ -100,5 +100,6 @@
     "414545008": "Ischemic heart disease (disorder)",
     "59621000": "Essential hypertension (disorder)",
     "91302008": "Sepsis (disorder)"
-  }
+  },
+  "chronicPolicy": "Health conditions and the sharing preview use a curated chronic-disease code list. Acute infections/events, BMI/risk findings, dental context, social/employment/status/history entries and unmapped codes are excluded from those lists. Source records remain available through Show all recorded conditions. Sharing additionally requires confirmed source verification."
 }
