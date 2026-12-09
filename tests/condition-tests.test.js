@@ -38,6 +38,13 @@ test('condition cards show dated suggested procedures and allow hiding them',()=
   assert(lab.isSuggestedTest && lab.hasRel && lab.showGroupingInfo);
   assert(!lab.showRelBadge && !lab.showRelDetails);
   assert(card.hasGroupingSuggestions);
+  assert.equal(lab.labLabelClass,'compact-lab');
+  assert.equal(lab.notLab,false);
+  assert.equal(typeof lab.labNamePick,'function');
+  lab.labNamePick();
+  const labSummary=app.renderVals();
+  assert(labSummary.dLines.some(x=>x.k==='Latest result' && x.v==='7 %'));
+  assert(labSummary.dLines.some(x=>x.k==='Reference range'));
   lab.relPick();
   const details=app.renderVals();
   assert(details.dLines.some(x=>x.k==='Grouping' && x.v==='Suggested association'));
