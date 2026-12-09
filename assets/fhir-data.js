@@ -195,7 +195,7 @@
         const q = c.valueQuantity;
         if (!at || !Number.isFinite(q?.value) || q.comparator) {
           const value = q ? [q.comparator, q.value, q.unit || q.code].filter(x => x != null).join(' ') : c.valueString || label(c.valueCodeableConcept, typeof c.valueBoolean === 'boolean' ? String(c.valueBoolean) : 'Result not supplied');
-          dated.tests.push(displayRow(r, name, when, value));
+          dated.tests.push(Object.assign(displayRow(r, testPicker.shortName(name,c.code || r.code), when, value), {sourceName:name}));
           continue;
         }
         const range = c.referenceRange?.[0] || r.referenceRange?.[0] || {};
@@ -212,6 +212,7 @@
         lab.vals.push([at[0], at[1], q.value]);
       }
     }
+    testPicker.shortenSeries(labs);
     for (const l of labs) l.vals.sort((a, b) => month(a) - month(b));
     for (const r of lists.DiagnosticReport || []) {
       if (['entered-in-error','cancelled'].includes(r.status)) continue;

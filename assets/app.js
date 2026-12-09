@@ -789,12 +789,12 @@ class Component extends DCLogic {
         const near = changes.filter((c) => Math.abs(c.m - mm) <= 1).map((c) => ['Med change nearby', c.txt]);
         const enc = ACUTE.filter((e) => Math.abs(e.m - mm) <= 1).map((e) => ['Visit nearby', ENC[e.type][0] + ': ' + e.name + ' · ' + ML(e.m)]);
         putDet(id, { t: l.name + ' · ' + v + ' ' + l.unit, c: outOf(l, v) ? '#B93815' : '#854A0E',
-          l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', l.ref + ' (' + l.unit + ')'], ['Status', outOf(l, v) ? 'Out of range' : (l.hi !== undefined || l.lo !== undefined ? 'In range' : 'Reference range not provided')], ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(near).concat(enc),
+          l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', l.ref + ' (' + l.unit + ')'], ['Status', outOf(l, v) ? 'Out of range' : (l.hi !== undefined || l.lo !== undefined ? 'In range' : 'Reference range not provided')], ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
           n: near.length || enc.length ? T('Nearby items (±1 month) shown for timing only.', 'Things that happened around the same time are listed. That doesn’t mean one caused the other.') : '' }, 'lab:' + k);
         return Object.assign(dotBase(id, left, 14, '#EAAA08', l.name + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + (outOf(l, v) ? 'Out of range (' + l.ref + ')' : (l.hi !== undefined || l.lo !== undefined ? 'In range (' + l.ref + ')' : 'Reference range not provided'))),
           { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, border: '1.5px solid #fff' });
       });
-      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: P ? (PLAB[l.key] || l.name) : l.name + ' (' + l.unit + ')', color: '#101828', hasSub: true, sub: P ? 'Latest: ' + last + ' ' + l.unit + ' · Lab range: ' + l.ref : 'Latest ' + last + flagOf(l, last) + ' · ref ' + l.ref, subColor: outOf(l, last) ? '#B93815' : '#475467',
+      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: P ? (PLAB[l.key] || l.name) : l.name + ' (' + l.unit + ')', fullLabel:l.sourceName || l.name, color: '#101828', hasSub: true, sub: P ? 'Latest: ' + last + ' ' + l.unit + ' · Lab range: ' + l.ref : 'Latest ' + last + flagOf(l, last) + ' · ref ' + l.ref, subColor: outOf(l, last) ? '#B93815' : '#475467',
         dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: lines.map((x) => ({ top: yOf(x) })), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
     };
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
@@ -886,7 +886,7 @@ class Component extends DCLogic {
       const chosen=lb[key] || [], chosenSet=new Set(chosen);
       const model=window.HTT_TESTS.model(LABS,chosen,current);
       const update=patch=>this.setState({testPicker:Object.assign({},this.state.testPicker,{[pid]:Object.assign({},(this.state.testPicker || {})[pid],{[key]:Object.assign({},current,patch)})})});
-      const row=l=>({name:l.name,checked:chosenSet.has(l.key),aria:l.name+' — '+(l.unit || 'unit not supplied')+' — '+(l.ref || 'range not supplied'),
+      const row=l=>({name:l.name,checked:chosenSet.has(l.key),aria:(l.sourceName || l.name)+' — '+(l.unit || 'unit not supplied')+' — '+(l.ref || 'range not supplied'),
         detail:[l.unit,l.ref && l.ref!=='Not supplied'?'Range: '+l.ref:'',l.vals.length?l.vals.length+' recorded result'+(l.vals.length===1?'':'s'):''].filter(Boolean).join(' · '),
         toggle:e=>{
           const prev=this.state.labsBy[pid][key] || [], on=e.target.checked;
@@ -1072,12 +1072,12 @@ class Component extends DCLogic {
       rows: bRows, cardBorder: '0', showLabChips: false, chipGroups: [], showFooter: false, emptyNote: { show: sel.length === 0, text: T('Pick items above to build your timeline.', 'Pick what you want to see above.') }, flags: [] };
 
     const q = st.bSearch.trim().toLowerCase();
-    const pickItem = (k, label, sub) => { const c = has(k); return { label, sub, checked: String(c), mark: c ? '✓' : '', box: c ? '#101828' : '#98A2B3', boxBg: c ? '#101828' : '#fff', style: c ? 'background:#F9FAFB;border-color:#101828' : '', toggle: toggleKey(k), match: !q || (label + ' ' + sub).toLowerCase().indexOf(q) >= 0 }; };
+    const pickItem = (k, label, sub, searchAlias = '') => { const c = has(k); return { label, sub, checked: String(c), mark: c ? '✓' : '', box: c ? '#101828' : '#98A2B3', boxBg: c ? '#101828' : '#fff', style: c ? 'background:#F9FAFB;border-color:#101828' : '', toggle: toggleKey(k), match: !q || (label + ' ' + sub + ' ' + searchAlias).toLowerCase().indexOf(q) >= 0 }; };
     const grp = (label, items) => { const f2 = items.filter((x) => x.match); return { label, items: f2, empty: f2.length === 0 }; };
     const pickGroups = [
       grp(T('Conditions', 'Health conditions'), ALL.filter((s) => !s.unassigned).map((s) => pickItem('cond:' + s.key, s.name, P ? 'Diagnosis records' : (s.custom ? 'Entered by hand · diagnosis records' : 'Diagnosis records')))),
       grp(T('Medications', 'Medicines'), MEDORDER.map((n) => pickItem('med:' + n, n, MEDS[n].links.length ? MEDS[n].links.map((l) => condName(l.key)).join(', ') : 'Not assigned'))),
-      grp(T('Labs & measurements', 'Test results'), LABS.map((l) => pickItem('lab:' + l.key, l.name, l.unit + ' · ref ' + l.ref))),
+      grp(T('Labs & measurements', 'Test results'), LABS.map((l) => pickItem('lab:' + l.key, l.name, l.unit + ' · ref ' + l.ref, (l.sourceName || '') + ' ' + (l.code || '')))),
       grp(T('Imaging', 'Scans'), [pickItem('img:all', T('All imaging', 'All scans'), IMGORDER.length + ' studies · search to pick one')].concat(IMGORDER.filter((id) => q || has('img:' + id)).map((id) => pickItem('img:' + id, IMGS[id].name, ML(IMGS[id].m))))),
       grp('Procedures & studies',Object.values(STUDIES).map(g=>pickItem('study:'+g.key,g.label,g.entries.length+' recorded entries'))),
       grp(T('Encounters', 'Visits'), [pickItem('enc:hosp', 'Hospital stays', ACUTE.filter((e) => e.type === 'hosp').length + ' total'), pickItem('enc:er', 'ER visits', ACUTE.filter((e) => e.type === 'er').length + ' total'), pickItem('enc:uc', 'Urgent care visits', ACUTE.filter((e) => e.type === 'uc').length + ' total')]),
@@ -1482,7 +1482,7 @@ class Component extends DCLogic {
     let sd = null; const SD = st.sDet;
     if (SD && SD.kind === 'fhir' && PT.dated) {
       const entry = Object.values(PT.dated).flat().concat(PT.otherVisits || []).find(e => e.id === SD.id);
-      if (entry) sd = {title: entry.name, color: '#344054', tag: 'From sandbox record', tagStyle: '', lines: [['Source', entry.id], ['Date', entry.date || 'Not supplied'], ['Result', entry.result || entry.report || 'Not supplied']], goLabel: '', go: null};
+      if (entry) sd = {title: entry.name, color: '#344054', tag: 'From sandbox record', tagStyle: '', lines: [['Source', entry.id], ['Date', entry.date || 'Not supplied'], ['Result', entry.result || entry.report || 'Not supplied']].concat(entry.sourceName && entry.sourceName!==entry.name ? [['Original test name',entry.sourceName]] : []), goLabel: '', go: null};
     }
     if (SD && SD.kind === 'cond') { const c = ALL.find((x) => x.key === SD.id); if (c) { const so = statusOf(c), f = firstOf(c), oe = (st.onsetEd[pid] || {})[c.key];
       const meds = MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === c.key));
@@ -1494,7 +1494,7 @@ class Component extends DCLogic {
       sd = { title: (u.vals.kind && u.topic === 'visits' ? u.vals.kind + ': ' : '') + u.vals.name, color: '#101828', tag: uTag(u), tagStyle: uTagStyle(u), lines: cfg.fields.filter((f0) => f0.k !== 'name').map((f0) => [f0.label.replace(/ \(optional\)$/, ''), f0.type === 'date' ? (fullD(u.vals[f0.k]) || 'Not given') : (u.vals[f0.k] || 'Not given')]).concat([[T('Entered by', 'Added by'), u.by], [T('Date entered', 'Date added'), u.when], ['Source', T('Entered in this app, not from the record', 'Added in this app, not from your records')]]), goLabel: '', go: null }; } }
     if (SD && SD.kind === 'allergy') { const a = ALG.find((x) => x.id === SD.id); if (a) sd = { title: a.name, color: '#B42318', tag: a.kind || 'Allergy', tagStyle: 'background:#FEF3F2;color:#B42318;border:1px solid #FECDCA', lines: [['Type', a.kind || 'Allergy'], [T('Reaction', 'Reaction'), a.reaction || 'Not recorded'], [T('Entered by', 'Added by'), a.by], [T('Date entered', 'Date added'), a.when], [T('Source', 'Source'), a.src === 'fhir' ? 'FHIR AllergyIntolerance' : a.src === 'pt' ? 'Patient reported' : 'Clinician entered']], goLabel: '', go: null }; }
     if (SD && SD.kind === 'lab') { const L = LABS.find((x) => x.key === SD.id); if (L) { const v = lastVal(L);
-      sd = { title: L.name + ' (' + L.unit + ')', color: '#854A0E', tag: labFlag(L, v[2]), tagStyle: TAGS.warn, lines: [[T('Latest', 'Latest'), v[2] + ' ' + L.unit + ' · ' + ML(MI(v[0], v[1]))], [T('Reference', 'Normal range'), L.ref || '—']].concat(L.vals.slice().reverse().slice(0, 12).map((x) => [ML(MI(x[0], x[1])), x[2] + ' ' + L.unit + (labFlag(L, x[2]) ? ' · ' + labFlag(L, x[2]) : '')])),
+      sd = { title: L.name + ' (' + L.unit + ')', color: '#854A0E', tag: labFlag(L, v[2]), tagStyle: TAGS.warn, lines: [[T('Latest', 'Latest'), v[2] + ' ' + L.unit + ' · ' + ML(MI(v[0], v[1]))], [T('Reference', 'Normal range'), L.ref || '—']].concat(L.sourceName && L.sourceName!==L.name ? [['Original test name',L.sourceName],['Test code',L.code || 'Not supplied']] : []).concat(L.vals.slice().reverse().slice(0, 12).map((x) => [ML(MI(x[0], x[1])), x[2] + ' ' + L.unit + (labFlag(L, x[2]) ? ' · ' + labFlag(L, x[2]) : '')])),
         goLabel: '', go: null }; } }
     if (SD && SD.kind === 'img') { const I = IMGS[SD.id]; if (I) sd = { title: I.name, color: '#344054', tag: '', tagStyle: '', lines: [['Date', ML(I.m)], [T('Result', 'What it showed'), (P && I.plain ? I.plain : I.res) || '—'], [T('Linked condition', 'Listed under'), condName(I.cond)]], goLabel: '', go: null }; }
     const inDet = st.rTab === 'details', inSD = !inDet && !!sd, inRev = !inDet && !inSD && !!st.revOpen, inList = !inDet && !inSD && !inRev;

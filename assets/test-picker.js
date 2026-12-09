@@ -8,12 +8,56 @@
     const codes=(resource.category || []).flatMap(c=>c.coding || []).filter(c=>!c.system || c.system.replace(/^https:/,'http:').replace(/\/$/,'')==='http://terminology.hl7.org/CodeSystem/observation-category').map(c=>c.code);
     return ['laboratory','vital-signs','survey'].find(c=>codes.includes(c)) || 'other';
   }
+  // Display aliases only: retain original names, codes, units, ranges and series.
+  const aliases = [
+    [/^natriuretic peptide[.\s]+b prohormone n[- ]terminal$/i,'NT-proBNP'],
+    [/^n[- ]terminal pro[- ]?b[- ]?type natriuretic peptide$/i,'NT-proBNP'],
+    [/^natriuretic peptide[.\s]+b$/i,'BNP'],
+    [/^hemoglobin a1c(?:\/hemoglobin\.total)?$/i,'A1c'],
+    [/^cholesterol in ldl$/i,'LDL cholesterol'],
+    [/^cholesterol in hdl$/i,'HDL cholesterol'],
+    [/^cholesterol\.total$/i,'Total cholesterol'],
+    [/^leukocytes$/i,'White blood cells'],
+    [/^erythrocytes$/i,'Red blood cells'],
+    [/^alanine aminotransferase$/i,'ALT'],
+    [/^aspartate aminotransferase$/i,'AST'],
+    [/^thyrotropin$/i,'TSH'],
+    [/^thyroxine \(t4\) free$/i,'Free T4'],
+    [/^prostate specific ag$/i,'PSA'],
+    [/^carcinoembryonic ag$/i,'CEA']
+  ];
+  const shortAnalyte=s=>aliases.find(([re])=>re.test(s))?.[1] || s;
+  function shortName(source,concept) {
+    const original=String(source || 'Unnamed result');
+    const clean=original.replace(/\s+/g,' ').trim();
+    if(/^left ventricular ejection fraction$/i.test(clean)) return 'Ejection fraction (LVEF)';
+    if(!concept?.coding?.some(c=>c.code && (c.system||'').replace(/^https:/,'http:').replace(/\/$/,'')==='http://loinc.org')) return original;
+    const match=clean.match(/^(.+?)\s+\[(Mass\/volume|Moles\/volume|#\/volume|%|Number\/volume)\]\s+in\s+(Serum or Plasma|Serum\/Plasma|Whole Blood|Blood|Serum|Plasma|Urine)(?:\s+by\s+(.+))?$/i);
+    if(!match) return shortAnalyte(clean);
+    const [,analyte,property,specimen,method]=match;
+    if(method && !/^(?:immunoassay|automated count|manual count|test strip|calculation|direct assay|ion.selective electrode|ise|enzymatic method)$/i.test(method)) return original;
+    const specimenLabel=/^serum(?: or |\/)plasma$/i.test(specimen)?'serum/plasma':specimen.toLowerCase();
+    const measurement=property==='#/volume'||/^number\/volume$/i.test(property)?' count':property==='%'?' %':'';
+    return shortAnalyte(analyte)+measurement+' ('+specimenLabel+')';
+  }
+  function shortenSeries(labs) {
+    const codesByName=new Map();
+    for(const l of labs) {
+      l.sourceName=l.sourceName || l.name;
+      l.name=shortName(l.sourceName,l.concept);
+      if(!codesByName.has(l.name)) codesByName.set(l.name,new Set());
+      codesByName.get(l.name).add(l.code || l.sourceName);
+    }
+    // Distinct codes that share a friendly title get a code suffix.
+    for(const l of labs) if(codesByName.get(l.name).size>1) l.name+=' · '+(l.code || l.sourceName);
+    return labs;
+  }
   function model(labs,selected=[],options={}) {
     const chosen=new Set(selected),query=(options.query || '').trim().toLowerCase();
     const group=options.group || 'all';
     const sorted=labs.slice().sort((a,b)=>a.name.localeCompare(b.name) || (a.unit || '').localeCompare(b.unit || '') || a.key.localeCompare(b.key));
     const remaining=sorted.filter(l=>!chosen.has(l.key));
-    const matches=remaining.filter(l=>(group==='all' || (l.category || 'other')===group) && (!query || [l.name,l.code,l.unit,l.ref].filter(Boolean).join(' ').toLowerCase().includes(query)));
+    const matches=remaining.filter(l=>(group==='all' || (l.category || 'other')===group) && (!query || [l.name,l.sourceName,l.code,l.unit,l.ref].filter(Boolean).join(' ').toLowerCase().includes(query)));
     const sections=[];
     for(const [id,name] of Object.entries(groups)) {
       const items=matches.filter(l=>(l.category || 'other')===id);
@@ -23,7 +67,7 @@
       categories:[{id:'all',name:'All test types ('+remaining.length+')'}].concat(Object.entries(groups).map(([id,name])=>({id,name:name+' ('+remaining.filter(l=>(l.category || 'other')===id).length+')'})).filter(x=>x.id===group || !x.name.endsWith('(0)'))),
       count:matches.length,shown:matches.length,empty:matches.length===0};
   }
-  const api={category,model};
+  const api={category,model,shortName,shortenSeries};
   if(typeof module!=='undefined' && module.exports) module.exports=api;
   else root.HTT_TESTS=api;
 })(typeof window==='undefined'?globalThis:window);
