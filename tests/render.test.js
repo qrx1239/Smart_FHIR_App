@@ -20,7 +20,7 @@ async function open({demo=false, data=input, fail=[], missingPatient=false, sign
       requests.push({url,opts});const type=url.split('?')[0];if(fail.includes(type)) throw Error('Access denied');return data[type]||[];
     }};
   }}};
-  for (const f of ['preact.js','template-runtime.js','condition-display.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
+  for (const f of ['preact.js','template-runtime.js','condition-display.js','test-picker.js','medication-links.js','fhir-data.js','app.js','start.js']) w.eval(fs.readFileSync(path.join(root,'assets',f),'utf8'));
   await settle();
   return {dom,w,errors,requests};
 }
@@ -182,5 +182,36 @@ test('common diagnosis view removes the sparse acute and BMI cards shown in the 
   button(w,'Show all recorded conditions').click();await settle();
   assert.match(cardNames(w).join(' '),/Acute ST segment elevation myocardial infarction/);
   assert.match(cardNames(w).join(' '),/Body mass index/);assert.match(cardNames(w).join(' '),/Sepsis/);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('searchable test picker pages a large record and keeps selected results visible across filters',async()=>{
+  const many=Array.from({length:35},(_,i)=>({...input.Observation[0],id:'test-'+i,code:{text:'Test '+String(i).padStart(2,'0'),coding:[{system:'http://example.org/tests',code:'test-code-'+i}]},category:[{coding:[{system:'http://terminology.hl7.org/CodeSystem/observation-category',code:i%2?'laboratory':'vital-signs'}]}]}));
+  const {dom,w,errors}=await open({data:{...input,Observation:many}});
+  const card=w.document.querySelector('[id^="card-"]');[...card.querySelectorAll('button')].find(b=>b.textContent.includes('Choose what to show')).click();await settle();
+  let picker=card.querySelector('.test-picker');assert(picker);assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,10);
+  [...picker.querySelectorAll('button')].find(b=>b.textContent==='Show 10 more tests').click();await settle();
+  assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,20);
+  const search=picker.querySelector('input[type="search"]');search.value='Test 34';search.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
+  assert.equal(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length,1);
+  let box=picker.querySelector('.test-picker-results input[type="checkbox"]');box.checked=true;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert.match(card.textContent,/Test 34/);assert.match(picker.querySelector('.test-picker-selected').textContent,/Test 34/);
+  search.value='';search.dispatchEvent(new w.Event('input',{bubbles:true}));await settle();
+  const type=picker.querySelector('select');type.value='laboratory';type.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert.match(picker.querySelector('.test-picker-selected').textContent,/Test 34/);
+  assert(picker.querySelectorAll('.test-picker-results input[type="checkbox"]').length<=10);
+  box=picker.querySelector('.test-picker-selected input');box.checked=false;box.dispatchEvent(new w.Event('change',{bubbles:true}));await settle();
+  assert.equal(picker.querySelector('.test-picker-selected'),null);
+  [...picker.querySelectorAll('button')].find(b=>b.textContent==='Done choosing tests').click();await settle();assert.equal(card.querySelector('.test-picker'),null);
+  assert.deepEqual(errors,[]);dom.window.close();
+});
+test('existing medicine suggestions are labeled on each table and can be removed without deleting the medicine',async()=>{
+  const drug='metformin 500 MG Oral Tablet';
+  const medicine={...input.MedicationRequest[0],reasonReference:[],medicationCodeableConcept:{text:drug,coding:[{system:'http://www.nlm.nih.gov/research/umls/rxnorm',code:'test-metformin',display:drug}]}};
+  const {dom,w,errors}=await open({data:{...input,MedicationRequest:[medicine]}});
+  const card=w.document.querySelector('[id^="card-"]');assert.match(card.textContent,new RegExp(drug));
+  assert.match(card.querySelector('.medicine-match-badge').textContent,/Possible match/);
+  const remove=[...card.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Remove '+drug+' from this view');assert(remove);remove.click();await settle();
+  assert.equal(card.querySelector('.medicine-match-badge'),null);assert.match(w.document.getElementById('sidecard').textContent,new RegExp(drug));
+  [...card.querySelectorAll('button')].find(b=>b.textContent==='Restore possible medicine matches').click();await settle();assert(card.querySelector('.medicine-match-badge'));
   assert.deepEqual(errors,[]);dom.window.close();
 });

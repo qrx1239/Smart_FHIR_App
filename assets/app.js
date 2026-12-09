@@ -19,7 +19,7 @@ class Component extends DCLogic {
     const conf = {}; Object.keys(this.D).forEach((k) => { conf[k] = Object.assign({}, this.D[k].conf || {}); });
     let conditionPrefs = {};
     try { const parsed = JSON.parse(window.localStorage.getItem(this.storageKey + ':conditions') || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) conditionPrefs = parsed; } catch (_) {}
-    this.state = { conditionMode: 'main', conditionChooser: false, conditionQuery: '', conditionPrefs, dxAns: {}, dxOpen: '', medQ: '', medAll: false, custDates: false, openPt: {}, chipOpen: {}, connSt: {}, connAdd: false, howTo: false, caFlags: {}, caNotes: {}, caUI: { mode: '', key: '', reason: '', comment: '', text: '' }, caErr: '', shareExp: '7 days', allergies: {}, uAdds: {}, addForm: { open: false, vals: {}, kind: '' }, addErr: '', sTopic: 'meds', sDet: null, shareSel: { meds: true, conds: true, allergies: false, tests: false, procs: false, vax: false, visits: false }, mTab: 'timeline', rq: {}, rqEdit: null, rTab: 'meds', showPast: false, shareOpen: false, onsetEd: { dol: {}, bc: {}, mm: {}, pc: {} }, onsetOpen: null, onsetVal: '', pedit: { dol: {}, bc: {}, mm: {}, pc: {} }, editPop: null, pe: { dose: '', status: 'active', start: '', stop: '' }, peErr: '', conf, confPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', shlDone: {}, pid: 'dol', view: 'clin', mode: 'cond', rFrom: 2022 * 12, rTo: NOW, focus: null, changed: false, notes: true, open, labsBy, rev,
+    this.state = { testPicker: {}, manualTests: {}, conditionMode: 'main', conditionChooser: false, conditionQuery: '', conditionPrefs, dxAns: {}, dxOpen: '', medQ: '', medAll: false, custDates: false, openPt: {}, chipOpen: {}, connSt: {}, connAdd: false, howTo: false, caFlags: {}, caNotes: {}, caUI: { mode: '', key: '', reason: '', comment: '', text: '' }, caErr: '', shareExp: '7 days', allergies: {}, uAdds: {}, addForm: { open: false, vals: {}, kind: '' }, addErr: '', sTopic: 'meds', sDet: null, shareSel: { meds: true, conds: true, allergies: false, tests: false, procs: false, vax: false, visits: false }, mTab: 'timeline', rq: {}, rqEdit: null, rTab: 'meds', showPast: false, shareOpen: false, onsetEd: { dol: {}, bc: {}, mm: {}, pc: {} }, onsetOpen: null, onsetVal: '', pedit: { dol: {}, bc: {}, mm: {}, pc: {} }, editPop: null, pe: { dose: '', status: 'active', start: '', stop: '' }, peErr: '', conf, confPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', shlDone: {}, pid: 'dol', view: 'clin', mode: 'cond', rFrom: 2022 * 12, rTo: NOW, focus: null, changed: false, notes: true, open, labsBy, rev,
       picked: null, hover: null, added: mk(() => []), conds: mk(() => []), reports: mk(() => []), hidden: mk(() => ({})), extra: mk(() => ({})),
       imgOn: mk(() => ({})), moreLabs: mk(() => ({})), histOpen: null, histQ: '', flash: null, revPop: null, rdErr: '', bAdded: mk(() => []), cust: null, addPick: '', sel, saved, savedOn: null, saveName: '', bSearch: '', bPanel: true,
       formFor: null, fErr: '', f: this.blank(), revOpen: false, revFilter: 'open', revExp: null, rd: { response: '', outcome: 'Confirmed, no change needed' },
@@ -797,6 +797,9 @@ class Component extends DCLogic {
         fitDates: () => allM.length && this.setState({ rFrom: Math.max(MI(PT.since, 1), spanLo - 2), rTo: Math.min(NOWM, spanHi + 2), focus: null }),
         canRemoveView: !!AV, removeView: (view && view.remove) || null, removeAria: 'Remove ' + name + ' from this view' }, rel || {}));
       const outR = Object.assign({}, rowObj);
+      outR.isMedSuggestion = !!(window.HTT_RECORD && M.links.some(l=>l.key===ctx && l.rel==='sug'));
+      outR.suggestionText = 'Possible match · review';
+      if(outR.isMedSuggestion) {outR.canRemoveView=true;outR.removeView=view && view.remove;}
       if (PE) { outR.sub = (PE.dose || 'dose not given') + ' · ' + (PE.status === 'active' ? T('taking (patient-updated)', 'taking (updated by you)') : T('not taking (patient-updated)', 'not taking (updated by you)')); outR.subColor = medActive ? '#067647' : '#912018'; }
       if (!PE && ctx !== 'build') outR.sub = M.sub + (P ? '' : (rel && rel.sub && rel.sub.indexOf(' · also under ') >= 0 ? rel.sub.slice(rel.sub.indexOf(' · also under ')) : ''));
       { outR.subEdit = true; outR.subPlain = false; outR.editAria = 'Change dose, status, or dates for ' + name; outR.editDose = () => this.setState({ editPop: ctx + '|' + name, confPop: null, peErr: '', pe: peInit(name) }); }
@@ -808,7 +811,8 @@ class Component extends DCLogic {
     // condition tables
     const openKey = P ? 'openPt' : 'open';
     const firstCondition = ALL.find(c => !c.unassigned && (st.conditionMode === 'all' || chosenCondition(c))) || ALL.find(c => c.unassigned);
-    const open = P ? ((st.openPt || {})[pid] || (firstCondition ? { [firstCondition.key]: true } : {})) : st.open[pid], formFor = st.formFor, hiddenAll = st.hidden[pid], extraAll = st.extra[pid];
+    const defaultPatientOpen = window.HTT_RECORD ? Object.fromEntries(ALL.filter(c=>!c.unassigned && chosenCondition(c)).slice(0,3).map(c=>[c.key,true])) : (firstCondition ? { [firstCondition.key]: true } : {});
+    const open = P ? ((st.openPt || {})[pid] || defaultPatientOpen) : st.open[pid], formFor = st.formFor, hiddenAll = st.hidden[pid], extraAll = st.extra[pid];
     const DXA = (st.dxAns || {})[pid] || {};
     const statusOf = (s) => {
       const v = s.status.v;
@@ -825,20 +829,24 @@ class Component extends DCLogic {
       if (v === 'none') return { icon: '–', label: T('Unassigned items', 'Other'), style: 'background:#fff;color:#475467;border:1px dashed #D0D5DD', text: T('Items the app can’t confidently assign stay here so they don’t disappear', 'Things we couldn’t match to one condition') };
       return { icon: '–', label: T('No status from source', 'Not stated'), style: 'background:#fff;color:#475467;border:1px dashed #98A2B3', text: T('Source didn’t send a confirmation status (' + s.status.from + '). This is not the same as unconfirmed.', 'Your records don’t include a confirmation status.') };
     };
-    const labChipsFor = (key, docLabs) => {
-      const chosen = lb[key] || [], rel = PT.rel[key] || [];
-      const more = !!(st.moreLabs[pid] || {})[key];
-      const others = LABS.map((l) => l.key).filter((k) => rel.indexOf(k) < 0);
-      const shown = LABS.map((l) => l.key);
-      const hiddenN = others.length - others.filter((k) => chosen.indexOf(k) >= 0).length;
-      const chipsOut = shown.map((k) => {
-        const l = LABS.find((x) => x.key === k), isOn = chosen.indexOf(k) >= 0;
-        return { name: l.name, aria: (isOn ? 'Hide ' : 'Show ') + l.name + ' trend', sign: isOn ? '✓' : '+', pressed: String(isOn), style: isOn ? 'background:#A15C07;color:#fff;border-color:#A15C07;font-weight:700' : 'background:#FEFBE8;color:#854A0E;border-color:#FEEE95',
-          toggle: () => this.setState({ labsBy: Object.assign({}, this.state.labsBy, { [pid]: Object.assign({}, lb, { [key]: isOn ? chosen.filter((x) => x !== k) : chosen.concat([k]) }) }) }) };
-      });
-      if (false) chipsOut.push({ name: more ? 'Fewer results' : 'More results (' + hiddenN + ')', aria: more ? 'Show fewer lab choices' : 'Show ' + hiddenN + ' more lab choices', sign: more ? '−' : '⋯', pressed: String(more), style: 'background:#F9FAFB;color:#344054;border-style:dashed',
-        toggle: () => this.setState({ moreLabs: Object.assign({}, this.state.moreLabs, { [pid]: Object.assign({}, this.state.moreLabs[pid] || {}, { [key]: !more }) }) }) });
-      return chipsOut;
+    const testPickerFor = (key) => {
+      const current=((st.testPicker || {})[pid] || {})[key] || {};
+      const chosen=lb[key] || [], chosenSet=new Set(chosen);
+      const model=window.HTT_TESTS.model(LABS,chosen,current);
+      const update=patch=>this.setState({testPicker:Object.assign({},this.state.testPicker,{[pid]:Object.assign({},(this.state.testPicker || {})[pid],{[key]:Object.assign({},current,patch)})})});
+      const row=l=>({name:l.name,checked:chosenSet.has(l.key),aria:l.name+' — '+(l.unit || 'unit not supplied')+' — '+(l.ref || 'range not supplied'),
+        detail:[l.unit,l.ref && l.ref!=='Not supplied'?'Range: '+l.ref:'',l.vals.length?l.vals.length+' recorded result'+(l.vals.length===1?'':'s'):''].filter(Boolean).join(' · '),
+        toggle:e=>{
+          const prev=this.state.labsBy[pid][key] || [], on=e.target.checked;
+          this.setState({labsBy:Object.assign({},this.state.labsBy,{[pid]:Object.assign({},this.state.labsBy[pid],{[key]:on?[...new Set(prev.concat([l.key]))]:prev.filter(k=>k!==l.key)})}),
+            manualTests:Object.assign({},this.state.manualTests,{[pid]:Object.assign({},(this.state.manualTests || {})[pid],{[key]:Object.assign({},((this.state.manualTests || {})[pid] || {})[key],{[l.key]:true})})})});
+        }});
+      return {query:current.query || '',group:current.group || 'all',categories:model.categories,
+        selected:model.selected.map(row),hasSelected:model.selected.length>0,
+        selectedTitle:'Selected ('+model.selected.length+')',groups:model.sections.map(g=>({name:g.name,items:g.items.map(row)})),
+        summary:'Showing '+model.shown+' of '+model.count+' available tests',empty:model.empty,more:model.more,
+        onQuery:e=>update({query:e.target.value,limit:10}),onGroup:e=>update({group:e.target.value,limit:10}),
+        showMore:()=>update({limit:(current.limit || 10)+10}),close:()=>this.setState({chipOpen:Object.assign({},this.state.chipOpen,{[pid]:Object.assign({},(this.state.chipOpen || {})[pid],{[key]:false})})})};
     };
     const setPid = (field, val) => Object.assign({}, this.state[field], { [pid]: val });
     const itemLabel = (key) => { const [t, ...r] = key.split(':'); const v = r.join(':');
@@ -868,8 +876,9 @@ class Component extends DCLogic {
         (lb[s.key] || []).concat(ext.filter((k) => k.indexOf('lab:') === 0).map((k) => k.slice(4))).filter((k, i, a) => a.indexOf(k) === i).forEach((k) => {
           if (hid.indexOf('lab:' + k) >= 0) return;
           const isExt = ext.indexOf('lab:' + k) >= 0 && (lb[s.key] || []).indexOf(k) < 0;
-          const type = isExt ? 'added' : (s.docLabs || []).indexOf(k) >= 0 ? 'doc' : 'sug';
-          const why = type === 'doc' ? 'The lab order lists this condition.' : type === 'added' ? 'You added this to the table (display only).' : 'Suggested by the app: commonly followed for this condition. The order’s reason wasn’t shared.';
+          const manual=((((st.manualTests || {})[pid] || {})[s.key] || {})[k]);
+          const type = (s.docLabs || []).indexOf(k) >= 0 ? 'doc' : isExt || manual ? 'added' : window.HTT_RECORD ? 'unk' : 'sug';
+          const why = type === 'doc' ? 'The lab order lists this condition.' : type === 'added' ? 'You added this to the table (display only).' : type === 'unk' ? 'Shown for comparison; the source did not link this test to the condition.' : 'Suggested by the app: commonly followed for this condition. The order’s reason wasn’t shared.';
           const r = labRow(k, s.key, Object.assign(relInfo(type, why, [], s.key, 'lab:' + k), { canHide, hide: () => { if (isExt) this.setState({ extra: setPid('extra', Object.assign({}, extraAll, { [s.key]: ext.filter((x) => x !== 'lab:' + k) })) }); else this.setState({ labsBy: setPid('labsBy', Object.assign({}, lb, { [s.key]: (lb[s.key] || []).filter((x) => x !== k) })) }); }, hideAria: 'Hide lab from ' + s.name }));
           if (r) rows.push(r);
         });
@@ -888,7 +897,7 @@ class Component extends DCLogic {
           const also = M.links.filter((l) => l.key !== s.key).map((l) => { const c = ALL.find((x) => x.key === l.key); return c && c.unassigned ? 'the Not assigned list' : condName(l.key); });
           const relx = link ? relInfo(link.rel, link.why, also, s.key, 'med:' + n) : { hasRel: false };
           const isExtra = !link;
-          const view = { added: isExtra, flash: st.flash === s.key + '|' + n, remove: () => this.setState({ extra: setPid('extra', Object.assign({}, this.state.extra[pid], { [s.key]: (this.state.extra[pid][s.key] || []).filter((x) => x !== 'med:' + n) })) }) };
+          const view = { added: isExtra, flash: st.flash === s.key + '|' + n, remove: link && link.rel==='sug' && window.HTT_RECORD ? hideFn('med:' + n) : () => this.setState({ extra: setPid('extra', Object.assign({}, this.state.extra[pid], { [s.key]: (this.state.extra[pid][s.key] || []).filter((x) => x !== 'med:' + n) })) }) };
           const r = medRow(n, s.key, Object.assign(relx, { sub: (P && M.why ? M.why : M.sub) + (also.length ? ' · also under ' + also.join(', ') : '') + (isExtra && !also.length && !M.links.length ? ' · not assigned to a condition' : ''), canHide: canHide && !isExtra, hide: () => hideFn('med:' + n)(), hideAria: 'Hide ' + n + ' from ' + s.name }), null, view);
           if (r) rows.push(r);
         });
@@ -896,6 +905,8 @@ class Component extends DCLogic {
       const histOn = st.histOpen === s.key;
       const hq = st.histQ.trim().toLowerCase();
       const linkedHere = MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === s.key));
+      const shownLinkedHere = linkedHere.filter(n=>hid.indexOf('med:'+n)<0);
+      const hiddenMatches = linkedHere.filter(n=>hid.indexOf('med:'+n)>=0 && MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug'));
       const extHere = ext.filter((k) => k.indexOf('med:') === 0).map((k) => k.slice(4));
       const histItems = !histOn ? [] : MEDORDER.map((n) => {
         const M = MEDS[n], segsM = M.segs.filter((g2) => g2[4] !== 'gap');
@@ -928,7 +939,10 @@ class Component extends DCLogic {
       const hiddenList = hid.map((ref) => ({ label: ref === 'img:row' ? 'Imaging' : ref.indexOf('imgt:') === 0 ? ref.slice(5) : ref === 'rep:row' ? 'Patient contributions' : itemLabel(ref), restore: () => this.setState({ hidden: setPid('hidden', Object.assign({}, hiddenAll, { [s.key]: hid.filter((x) => x !== ref) })) }) }));
       const buildSel = presentKeys.filter((k) => hid.indexOf(k) < 0).concat(['enc:hosp', 'enc:er', 'enc:uc']).concat(reps.length ? ['rep:all'] : []).filter((k, i, a) => a.indexOf(k) === i);
       return {
-        isCond: true, isBuildCard: false, name: s.name, code: '', summary: P ? (s.plain || s.summary) : s.summary, flags: P ? [] : s.flags,
+        isCond: true, isBuildCard: false, name: s.name, code: '',
+        hasMedicineSummary: !s.unassigned && shownLinkedHere.length>0, medicineSummary: [shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel!=='sug')).length+' medicines linked in your record',shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')).length+' possible matches'].filter(x=>!x.startsWith('0 ')).join(' · '),
+        hasHiddenMedicineMatches: hiddenMatches.length>0, restoreMedicineMatches: ()=>this.setState({hidden:setPid('hidden',Object.assign({},hiddenAll,{[s.key]:hid.filter(ref=>!hiddenMatches.some(n=>ref==='med:'+n))}))}),
+        hasMedicineSuggestions: !!window.HTT_RECORD && shownLinkedHere.some(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')), summary: P ? (s.plain || s.summary) : s.summary, flags: P ? [] : s.flags,
         statusIcon: sts.icon, statusLabel: sts.label, statusStyle: sts.style, statusText: sts.text,
         dxRev: P && s.status.v === 'provisional', dxRevNot: !(P && s.status.v === 'provisional'), ptAnsShow: !P && !!(DXA[s.key] || {}).a, ptAnsTxt: (DXA[s.key] || {}).a ? 'Patient says: ' + ({ yes: 'Yes, told by care team', no: 'No, not told', unsure: 'Not sure' })[DXA[s.key].a] + ' · ' + DXA[s.key].when : '', dxRevOpenStr: String(P && st.dxOpen === s.key), dxCaret: st.dxOpen === s.key ? '▴' : '▾', dxRevOpen: P && st.dxOpen === s.key, dxRevIdle: P && s.status.v === 'provisional' && st.dxOpen !== s.key,
         dxRevBtn: (DXA[s.key] || {}).a ? 'Change answer' : 'Review', dxRevBtnStyle: (DXA[s.key] || {}).a ? 'min-height: 28px; font-size: 13px; font-weight: 600; padding: 0; border: 0; background: transparent; color: #1849A9; text-decoration: underline' : 'min-height: 34px; font-size: 14px; font-weight: 700; padding: 0 14px; border-radius: 8px; background: #fff; color: #B54708; border: 1.5px solid #F79009', dxRevMeta: (DXA[s.key] || {}).when ? 'You answered ' + DXA[s.key].when : '',
@@ -949,7 +963,7 @@ class Component extends DCLogic {
         toggle: () => this.setState({ [openKey]: Object.assign({}, this.state[openKey], { [pid]: Object.assign({}, open, { [s.key]: !expanded }) }) }),
         chipKey: s.key, showLabChips: true, chipGroups: [{ title: T('Imaging', 'Scans'), color: '#475467', chips: IMGTYPES.map((t) => { const on = imgOnT(t), n = idsOfType(t).length; return { name: t + ' (' + n + ')', aria: (on ? 'Hide ' : 'Show ') + t, sign: on ? '✓' : '+', pressed: String(on),
           style: on ? 'background:#475467;color:#fff;border-color:#344054;font-weight:700' : 'background:#F9FAFB;color:#344054;border-color:#D0D5DD',
-          toggle: () => this.setState({ imgOn: setPid('imgOn', Object.assign({}, this.state.imgOn[pid] || {}, { [s.key + '|' + t]: !on })) }) }; }) }, { title: 'Labs', color: '#A15C07', chips: labChipsFor(s.key) }].filter((g) => g.chips.length), rows: custOn ? rows : rows.map((r) => Object.assign({}, r, { hasRel: false })),
+          toggle: () => this.setState({ imgOn: setPid('imgOn', Object.assign({}, this.state.imgOn[pid] || {}, { [s.key + '|' + t]: !on })) }) }; }) }].filter((g) => g.chips.length), testPicker: testPickerFor(s.key), rows: custOn ? rows : rows.map((r) => Object.assign({}, r, { hasRel: false })),
         emptyNote: { show: false, text: '' },
         isAdded: !!s.custom, addedTag: s.custom ? s.by + ' · ' + s.at : '', cardBorder: s.custom ? '2px dashed #667085' : s.unassigned ? '1.5px dashed #84ADFF' : '1.5px solid #528BFF',
         showFooter: true, canOpen: formFor !== s.key, medFormOpen: formFor === s.key && !P, patFormOpen: formFor === s.key && P, canRemove: !!s.custom && !P,
@@ -1200,7 +1214,7 @@ class Component extends DCLogic {
     const visibleConditions = condTables.filter(t => !ALL.find(c => c.key === t.ckey)?.unassigned);
 
     const CHO = (st.chipOpen || {})[pid] || {};
-    condTables.forEach((t) => { const onN = (t.chipGroups || []).reduce((a, g) => a + g.chips.filter((c) => c.pressed === 'true').length, 0), opened = !!CHO[t.chipKey];
+    condTables.forEach((t) => { const onN = (lb[t.ckey] || []).length + (t.chipGroups || []).reduce((a, g) => a + g.chips.filter((c) => c.pressed === 'true').length, 0), opened = !!CHO[t.chipKey];
       t.chipsShown = opened; t.chipPatBtn = true; if (!t.expanded) t.showLabChips = false; t.chipBtnLbl = ''; t.chipCaret = opened ? '▴' : '▾'; t.chipCount = onN + (onN === 1 ? ' test shown' : ' tests shown'); t.chipOpenStr = String(opened);
       t.chipToggle = () => this.setState({ chipOpen: Object.assign({}, this.state.chipOpen, { [pid]: Object.assign({}, CHO, { [t.chipKey]: !opened }) }) }); });
     const allOpen = condTables.length > 0 && condTables.every(t => open[t.ckey]);

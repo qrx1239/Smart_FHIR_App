@@ -18,7 +18,7 @@ Select **Record availability** above the timeline to see the record counts and u
 | --- | --- |
 | Patient | Identity from the selected sandbox patient |
 | Condition | Main-condition display with Show all and manual selection; repeated entries with the same code set and body site share one card, with source history retained |
-| MedicationRequest | Medication orders grouped under a condition only when `reasonReference` explicitly links them; otherwise kept under Other recorded information |
+| MedicationRequest | Documented links from `reasonReference` or an unambiguous matching `reasonCode`; existing unlinked medicines may also appear as clearly labeled possible matches |
 | Observation | Numeric result histories grouped by code, unit and supplied reference range; qualitative and undated results remain in the information panel |
 | Encounter | Hospital and emergency encounters on the timeline; other encounters remain in the visits panel |
 | AllergyIntolerance | Allergies with their source label and recorded reaction |
@@ -28,7 +28,7 @@ Select **Record availability** above the timeline to see the record counts and u
 
 Medication markers indicate **order dates**, not confirmed use, dispensing, or a treatment start/stop interval. Undated records are retained without inventing a timeline date. Numeric results without supplied reference ranges are not labeled normal. Timeline positions are at month resolution.
 
-Requests are scoped to the selected patient and retrieve all result pages with the SMART client. Failed requests are listed separately. Unknown medication names and missing details are labeled as unavailable, rather than inferred. No clinical medication-condition relationships are generated from drug class.
+Requests are scoped to the selected patient and retrieve all result pages with the SMART client. Failed requests are listed separately. Unknown medication names and missing details are labeled as unavailable, rather than inferred. Display suggestions are kept separate from source-documented medication-condition relationships; a suggested placement never confirms the indication or current use.
 
 ## Choosing condition timelines
 
@@ -41,6 +41,20 @@ Known exact codes have shorter display titles, such as **High blood pressure** a
 The starter code list is documented in `assets/condition-codes.json`, based on the [SMART patient-browser R4 catalog](https://github.com/smart-on-fhir/patient-browser/blob/master/public/config/r4.json5) and inspected synthetic sandbox records. Naming references include [MedlinePlus: High Blood Pressure](https://medlineplus.gov/highbloodpressure.html) and [MedlinePlus: Osteoarthritis](https://medlineplus.gov/osteoarthritis.html), and [NHLBI: Coronary Heart Disease](https://www.nhlbi.nih.gov/health/coronary-heart-disease). This is not a comprehensive clinical terminology service or a determination of diagnosis or record completeness. Medication/test links and clinical statuses are not inferred from display names or the amount of data.
 
 Entries are combined only when their full coded concept sets and documented body sites match. Every original Condition resource, source date, status, note, and medication/encounter reference is retained. Conflicting verification statuses are displayed as **Source statuses differ**. If grouped source entries contain an ongoing supported condition, the card stays in the main selection; individual source statuses are available in its history. Different code systems, additional code details, body sites, and uncoded labels are not merged based on a similar name.
+
+## Medicines in condition tables
+
+The first three common condition cards open automatically in patient view so their medicine rows are visible. Source-documented medication links are preserved, including exact, unambiguous `reasonCode` matches. A source indication takes precedence over a display suggestion.
+
+For active orders that supply no indication or condition reference, the app can show **Possible match · review** under an existing common diagnosis. It uses a small reviewed set of generic names in RxNorm-coded medication records (metoprolol, atorvastatin, simvastatin, clopidogrel, low-dose aspirin, mucosal/sublingual nitroglycerin, metformin, and levothyroxine). These rules cover selected blood-pressure, coronary-heart-disease, lipid, type-2-diabetes and hypothyroidism displays, not every treatment or condition. Unrecognized/brand-only entries, excluded routes, and inactive orders are not guessed. These are presentation candidates, not prescribing advice, proof of indication, or a determination of appropriateness. They never create medicine records, diagnoses, directions, or dates.
+
+The original medicine remains in the full medicine list and unassigned records. Each candidate row has its own label and explanation. Removing/restoring a possible match changes only this session's view. Clinical review status and FHIR data stay unchanged. Multiple possible placements refer to the same medicine record, not extra prescriptions. Source references for the rules are embedded in `assets/medication-links.js`, including DailyMed product labels and NHS/MedlinePlus medicine information.
+
+## Choosing tests from a large record
+
+**Choose what to show** now opens a searchable picker instead of a button for every test. Search by source name, code, unit or range; filter by source test category; select individual results with checkboxes. Categories follow [FHIR Observation.category](https://hl7.org/fhir/R4/valueset-observation-category.html): lab tests, vitals/measurements, questionnaires, and other measurements when no recognized category is supplied. The picker displays 10 available series initially and offers **Show 10 more tests**. Selected tests stay in a separate area while searching or filtering. Names with different units or reference ranges remain separate series, with those details shown in the picker. Scans retain their existing controls.
+
+Selection adds an existing test's history to that condition timeline immediately and can be reversed. It does not order tests or establish a clinical relationship. Picker search, filters, selections and manual additions are scoped to their patient/condition during the session; they do not alter source resources. Qualitative or undated results remain in the information panel rather than being turned into invented trend lines.
 
 ## Prototype features
 

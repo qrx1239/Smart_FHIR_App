@@ -57,3 +57,25 @@ button{font-family:inherit}
 .condition-chooser-actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}
 .condition-empty{padding:12px;border:1px solid #b2ddff;border-radius:8px;background:#eff8ff;color:#1849a9;font-size:13px;line-height:1.6}
 .condition-controls button:focus-visible,.condition-controls input:focus-visible{outline:3px solid #1849a9;outline-offset:3px}
+.test-picker{max-width:680px;padding:14px;border:1px solid #d0d5dd;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:12px}
+.test-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;color:#1d2939}
+.test-picker-heading .linkbtn{font-size:12px;min-height:36px;white-space:nowrap}
+.test-picker-help,.test-picker-summary{font-size:12px;line-height:1.5;color:#475467;margin:0}
+.test-picker-filters{display:flex;flex-wrap:wrap;gap:10px}
+.test-picker-filters label{display:flex;flex:1 1 180px;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#344054}
+.test-picker-filters input,.test-picker-filters select{box-sizing:border-box;min-height:42px;width:100%;font:inherit;font-weight:400;border:1px solid #98a2b3;border-radius:7px;padding:8px;background:#fff;color:#1d2939}
+.test-picker-selected{background:#eff8ff;border:1px solid #b2ddff;border-radius:8px;padding:10px;color:#1849a9;font-size:13px}
+.test-selected-list{max-height:180px;overflow-y:auto;margin-top:6px}
+.test-picker-results{max-height:310px;overflow-y:auto;overscroll-behavior:contain}
+.test-picker fieldset{padding:0 8px 4px;border:0;border-top:1px solid #eaecf0;margin:0 0 10px;min-width:0}
+.test-picker legend{font-size:12px;font-weight:700;color:#475467;padding:0 6px}
+.test-choice{display:flex;align-items:center;gap:10px;min-height:44px;padding:7px 2px;cursor:pointer;border-bottom:1px solid #f2f4f7}
+.test-choice input{flex:none;width:18px;height:18px;accent-color:#1849a9}
+.test-choice-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.test-choice-copy strong{font-size:13px;font-weight:600;color:#1d2939;overflow-wrap:anywhere}
+.test-choice-copy small{font-size:11px;color:#667085;line-height:1.4}
+.test-more{min-height:40px;font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border:1px solid #d0d5dd;border-radius:7px;background:#f9fafb;color:#1849a9;cursor:pointer}
+.test-picker input:focus-visible,.test-picker select:focus-visible,.test-picker button:focus-visible{outline:3px solid #1849a9;outline-offset:2px}
+.medicine-match-badge{display:inline-block;align-self:flex-start;font-size:11px;font-weight:600;line-height:1.5;color:#93370d;background:#fffaeb;border:1px solid #fedf89;border-radius:5px;padding:2px 6px;white-space:normal}
+.medicine-summary{font-size:12px;color:#475467;margin:8px 16px 0;line-height:1.5}
+.medicine-match-note{font-size:12px;color:#93370d;margin:6px 16px;line-height:1.5}

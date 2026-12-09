@@ -1,5 +1,5 @@
 /* Convert authorized FHIR R4 records to the timeline's display model.
- * No clinical relationships, medication use, or missing dates are inferred.
+ * Source links and possible display matches remain distinct. Medication use and missing dates are not inferred.
  * https://hl7.org/fhir/R4/medicationrequest.html
  */
 (function (root) {
@@ -16,6 +16,8 @@
   const refId = ref => (ref || '').split('/').filter(Boolean).slice(-1)[0];
   const conditionPolicy = typeof module !== 'undefined' && module.exports
     ? require('./condition-display.js') : root.HTT_CONDITIONS;
+  const testPicker = typeof module !== 'undefined' && module.exports ? require('./test-picker.js') : root.HTT_TESTS;
+  const medLinks = typeof module !== 'undefined' && module.exports ? require('./medication-links.js') : root.HTT_MED_LINKS;
   function dosageText(d) {
     // Preserve a supplied SIG; structured fields fill in when no SIG is present.
     if (d.text?.trim()) return d.text.trim();
@@ -135,7 +137,7 @@
       let med = medications.get(name);
       if (!med) {
         med = {name, active, sub: instructions + ' · ' + (r.status || 'unknown') + ' order', why: (r.reasonCode || []).map(x => label(x)).join('; ') || 'Indication not supplied',
-          recordText: instructions + ' · ' + (r.status || 'unknown') + ' order · use unconfirmed', rel: 'unk', relWhy: 'The source did not supply a link to a condition.', segs: [], marks: [], conditionKeys: new Set()};
+          recordText: instructions + ' · ' + (r.status || 'unknown') + ' order · use unconfirmed', rel: 'unk', relWhy: 'The source did not supply a link to a condition.', segs: [], marks: [], conditionKeys: new Set(), conditionReasons: new Map(), hasStatedReason: false, suggestionConcepts: []};
         medications.set(name, med);
       }
       med.active ||= active;
@@ -145,7 +147,14 @@
       }
       if (segment) med.segs.push(segment); else unavailable('MedicationRequest', r);
       const linked = explicitConditions(r.reasonReference);
-      for (const c of linked) med.conditionKeys.add(c.key);
+      for (const c of linked) {med.conditionKeys.add(c.key);med.conditionReasons.set(c.key,'MedicationRequest.reasonReference links this order to the condition.');}
+      for (const reason of r.reasonCode || []) {
+        const exact = conditions.filter(c=>c.sourceRecords.some(x=>medLinks.sameCode(reason,x.resource.code)));
+        // A broad reason code matching multiple distinct cards is ambiguous; do not choose one.
+        if(exact.length===1) {med.conditionKeys.add(exact[0].key);med.conditionReasons.set(exact[0].key,'MedicationRequest.reasonCode matches the condition code in the record.');}
+      }
+      med.hasStatedReason ||= !!(r.reasonReference?.length || r.reasonCode?.length);
+      if(active) med.suggestionConcepts.push(r.medicationCodeableConcept || contained?.code || referenced?.code);
       presc[name] = r.requester?.display || presc[name] || 'Prescriber not supplied';
     }
     for (const med of medications.values()) {
@@ -153,11 +162,18 @@
       if (med.active) med.recordText = med.recordText.replace(/ · [^·]+ order ·/, ' · active order ·');
       const linked = conditions.filter(c => med.conditionKeys.has(c.key));
       if (linked.length) {
-        med.rel = 'doc'; med.relWhy = 'MedicationRequest.reasonReference links this order to the condition.';
+        med.rel = 'doc'; med.relWhy = med.conditionReasons.get(linked[0].key);
         linked[0].meds.push(med);
-        for (const c of linked.slice(1)) c.meds.push({name: med.name, ref: true, rel: 'doc', relWhy: med.relWhy});
-      } else other.meds.push(med);
-      delete med.conditionKeys;
+        for (const c of linked.slice(1)) c.meds.push({name: med.name, ref: true, rel: 'doc', relWhy: med.conditionReasons.get(c.key)});
+      } else {
+        other.meds.push(med);
+        if(med.active && !med.hasStatedReason) for(const c of conditions) {
+          if(!c.displayPolicy.main) continue;
+          const sources=medLinks.matches(med.suggestionConcepts,c.sourceRecords.map(x=>x.resource));
+          if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'Possible match based on the recorded medicine. The prescription does not state this reason; review it with your care team.',matchSources:sources});
+        }
+      }
+      delete med.conditionKeys;delete med.conditionReasons;delete med.hasStatedReason;delete med.suggestionConcepts;
     }
     const labs = [], labMap = new Map(), dated = {tests: [], vax: [], procs: []};
     const displayRow = (r, name, at, result = '', report = '') => ({id: r.resourceType + '/' + r.id, name, date: at || '', result, report, kind: r.resourceType});
@@ -182,7 +198,7 @@
         const signature = JSON.stringify([(c.code || r.code)?.coding || name, unit, lo, hi, range.text]);
         let lab = labMap.get(signature);
         if (!lab) {
-          lab = {key: 'result-' + labs.length, name, unit, lo, hi,
+          lab = {key: 'result-' + labs.length, name, code: code(c.code || r.code), category: testPicker.category(r), unit, lo, hi,
             ref: range.text || [lo != null ? '≥ ' + lo : '', hi != null ? '≤ ' + hi : ''].filter(Boolean).join('; ') || 'Not supplied', vals: []};
           labMap.set(signature, lab); labs.push(lab);
         }
