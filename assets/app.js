@@ -885,10 +885,11 @@ class Component extends DCLogic {
         bg: fl ? '#FEFBE8' : 'transparent', ring: fl ? 'inset 0 0 0 2px #EAAA08' : 'none',
         isOutside: !!AV && segs.length === 0,
         fitDates: () => allM.length && this.setState({ rFrom: Math.max(MI(PT.since, 1), spanLo - 2), rTo: Math.min(NOWM, spanHi + 2), focus: null }),
-        canRemoveView: !!AV, removeView: (view && view.remove) || null, removeAria: 'Remove ' + name + ' from this view' }, rel || {}));
+        canRemoveView: typeof (view && view.remove)==='function', removeView: (view && view.remove) || null, removeAria: 'Remove ' + name + ' from this view' }, rel || {}));
       const outR = Object.assign({}, rowObj);
       outR.isMedSuggestion = !!(window.HTT_RECORD && M.links.some(l=>l.key===ctx && l.rel==='sug'));
-      if(outR.isMedSuggestion) {outR.canRemoveView=true;outR.removeView=view && view.remove;}
+      // All medication rows use the same display-only remove control.
+      if(outR.canRemoveView) outR.canHide=false;
       if (PE) { outR.sub = (PE.dose || 'dose not given') + ' · ' + (PE.status === 'active' ? T('taking (patient-updated)', 'taking (updated by you)') : T('not taking (patient-updated)', 'not taking (updated by you)')); outR.subColor = medActive ? '#067647' : '#912018'; }
       if (!PE && ctx !== 'build') outR.sub = M.sub + (P ? '' : (rel && rel.sub && rel.sub.indexOf(' · also under ') >= 0 ? rel.sub.slice(rel.sub.indexOf(' · also under ')) : ''));
       { outR.subEdit = true; outR.subPlain = false; outR.editAria = 'Change dose, status, or dates for ' + name; outR.editDose = () => this.setState({ editPop: ctx + '|' + name, confPop: null, peErr: '', pe: peInit(name) }); }
@@ -954,7 +955,7 @@ class Component extends DCLogic {
       const hid = hiddenAll[s.key] || [], ext = extraAll[s.key] || [];
       const custOn = st.cust === s.key && !P;
       const canHide = custOn;
-      const hideFn = (ref) => () => this.setState({ hidden: setPid('hidden', Object.assign({}, hiddenAll, { [s.key]: hid.concat([ref]) })) });
+      const hideFn = (ref) => () => { const current=this.state.hidden[pid] || {}; this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:[...new Set((current[s.key]||[]).concat(ref))]}))}); };
       const rows = [R({ isAxis: true, isLine: false, label: 'Health records', axRec: true }), encRow(s.key, ['hosp', 'er', 'uc'], true)];
       if (s.dx.length) rows.push(dxRow(s));
       const ownImg = (s.img || []).map((x) => x[0]);
@@ -997,7 +998,7 @@ class Component extends DCLogic {
           const also = M.links.filter((l) => l.key !== s.key).map((l) => { const c = ALL.find((x) => x.key === l.key); return c && c.unassigned ? 'the Not assigned list' : condName(l.key); });
           const relx = link ? relInfo(link.rel, link.why, also, s.key, 'med:' + n) : { hasRel: false };
           const isExtra = !link;
-          const view = { added: isExtra, flash: st.flash === s.key + '|' + n, remove: link && link.rel==='sug' && window.HTT_RECORD ? hideFn('med:' + n) : () => this.setState({ extra: setPid('extra', Object.assign({}, this.state.extra[pid], { [s.key]: (this.state.extra[pid][s.key] || []).filter((x) => x !== 'med:' + n) })) }) };
+          const view = { added: isExtra, flash: st.flash === s.key + '|' + n, remove: hideFn('med:' + n) };
           const r = medRow(n, s.key, Object.assign(relx, { sub: (P && M.why ? M.why : M.sub) + (also.length ? ' · also under ' + also.join(', ') : '') + (isExtra && !also.length && !M.links.length ? ' · not assigned to a condition' : ''), canHide: canHide && !isExtra, hide: () => hideFn('med:' + n)(), hideAria: 'Hide ' + n + ' from ' + s.name }), null, view);
           if (r) rows.push(r);
         });
@@ -1006,7 +1007,7 @@ class Component extends DCLogic {
       const hq = st.histQ.trim().toLowerCase();
       const linkedHere = MEDORDER.filter((n) => !MEDS[n].historyOnly && MEDS[n].links.some((l) => l.key === s.key));
       const shownLinkedHere = linkedHere.filter(n=>hid.indexOf('med:'+n)<0);
-      const hiddenMatches = linkedHere.filter(n=>hid.indexOf('med:'+n)>=0 && MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug'));
+      const hiddenMatches = hid.filter(ref=>ref.startsWith('med:')).map(ref=>ref.slice(4));
       const extHere = ext.filter((k) => k.indexOf('med:') === 0).map((k) => k.slice(4));
       const histItems = !histOn ? [] : MEDORDER.slice().sort(alphabeticMedicines).map((n) => {
         const M = MEDS[n], segsM = M.segs.filter((g2) => g2[4] !== 'gap');
@@ -1051,7 +1052,7 @@ class Component extends DCLogic {
       return {
         isCond: true, isBuildCard: false, name: s.name, code: '',
         hasMedicineSummary: !s.unassigned && shownLinkedHere.length>0, medicineSummary: [shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel!=='sug')).length+' medicines linked in your record',shownLinkedHere.filter(n=>MEDS[n].links.some(l=>l.key===s.key && l.rel==='sug')).length+' suggested associations'].filter(x=>!x.startsWith('0 ')).join(' · '),
-        hasHiddenMedicineMatches: hiddenMatches.length>0, restoreMedicineMatches: ()=>this.setState({hidden:setPid('hidden',Object.assign({},hiddenAll,{[s.key]:hid.filter(ref=>!hiddenMatches.some(n=>ref==='med:'+n))}))}),
+        hasHiddenMedicineMatches: hiddenMatches.length>0, restoreMedicineMatches: ()=>{const current=this.state.hidden[pid]||{};this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:(current[s.key]||[]).filter(ref=>!ref.startsWith('med:'))}))});},
         hasGroupingSuggestions: displayRows.some(r=>r.showGroupingInfo), summary: P ? (s.plain || s.summary) : s.summary, flags: P ? [] : s.flags,
         statusIcon: sts.icon, statusLabel: sts.label, statusStyle: sts.style, statusText: sts.text,
         dxRev: P && s.status.v === 'provisional', dxRevNot: !(P && s.status.v === 'provisional'), ptAnsShow: !P && !!(DXA[s.key] || {}).a, ptAnsTxt: (DXA[s.key] || {}).a ? 'Patient says: ' + ({ yes: 'Yes, told by care team', no: 'No, not told', unsure: 'Not sure' })[DXA[s.key].a] + ' · ' + DXA[s.key].when : '', dxRevOpenStr: String(P && st.dxOpen === s.key), dxCaret: st.dxOpen === s.key ? '▴' : '▾', dxRevOpen: P && st.dxOpen === s.key, dxRevIdle: P && s.status.v === 'provisional' && st.dxOpen !== s.key,
@@ -1111,7 +1112,7 @@ class Component extends DCLogic {
     sel.filter((k) => k.indexOf('lab:') === 0).forEach((k) => { const r = labRow(k.slice(4), 'build'); if (r) bRows.push(r); });
     sel.filter((k) => k.indexOf('med:') === 0).forEach((k) => { const n = k.slice(4); if (!MEDS[n]) return; const under = MEDS[n].links.map((l) => condName(l.key) + (l.rel === 'sug' ? ' (suggested)' : l.rel === 'unk' ? ' (unknown)' : ''));
       const isAdd = (st.bAdded[pid] || []).indexOf(n) >= 0;
-      const r = medRow(n, 'build', {}, (under.length ? T('Under: ', 'Part of: ') + under.join(', ') : 'Not assigned') + ' · ' + (P && MEDS[n].why ? MEDS[n].why : MEDS[n].sub), { added: isAdd, remove: () => this.setState({ sel: setPid('sel', this.state.sel[pid].filter((x) => x !== 'med:' + n)), bAdded: setPid('bAdded', (this.state.bAdded[pid] || []).filter((x) => x !== n)) }) }); if (r) bRows.push(r); });
+      const r = medRow(n, 'build', {}, (under.length ? T('Under: ', 'Part of: ') + under.join(', ') : 'Not assigned') + ' · ' + (P && MEDS[n].why ? MEDS[n].why : MEDS[n].sub), { added: isAdd, remove: () => this.setState({ sel: setPid('sel', this.state.sel[pid].filter((x) => x !== 'med:' + n)), bAdded: setPid('bAdded', (this.state.bAdded[pid] || []).filter((x) => x !== n)), savedOn:null }) }); if (r) bRows.push(r); });
     if (has('rep:all')) bRows.push(repRow(REPS));
     if (has('note:all')) bRows.push(noteRow());
     const buildTable = { isCond: false, isBuildCard: true, name: st.savedOn ? (st.saved[pid].find((v) => v.id === st.savedOn) || {}).name || T('Your view', 'Your view') : T('Your view', 'Your view'),
