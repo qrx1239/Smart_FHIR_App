@@ -1,0 +1,44 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {mapRecord} = require('../assets/fhir-data.js');
+const tests = require('../assets/test-picker.js');
+const dose = require('../assets/dose-entry.js');
+const concept=(system,code,display)=>({coding:[{system,code,display}],text:display});
+const subject={reference:'Patient/test'};
+const patient={resourceType:'Patient',id:'test',name:[{given:['Test'],family:'Patient'}],birthDate:'1960-01-01'};
+const condition=(id,code,display)=>({resourceType:'Condition',id,subject,recordedDate:'2022-01-01',code:concept('http://snomed.info/sct',code,display),clinicalStatus:{coding:[{code:'active'}]},verificationStatus:{coding:[{code:'confirmed'}]}});
+const obs=(id,code,display,value,unit)=>({resourceType:'Observation',id,subject,status:'final',effectiveDateTime:'2025-08-01T10:20:30Z',category:[{coding:[{code:'laboratory'}]}],code:concept('http://loinc.org',code,display),valueQuantity:{value,unit}});
+const proc=(id,code,display,status='completed')=>({resourceType:'Procedure',id,subject,status,performedDateTime:'2025-02-02T09:30:00-05:00',code:concept('http://snomed.info/sct',code,display)});
+const input={Condition:[condition('dm','44054006','Type 2 diabetes'),condition('hf','88805009','Heart failure'),condition('bone','64859006','Osteoporosis'),condition('other','160903007','Full-time employment')],Observation:[obs('a1c','4548-4','A1c',7,'%'),obs('bnp','33762-6','NT-proBNP',500,'pg/mL'),obs('irrelevant','32207-3','Platelet distribution width',14,'fL'),{...obs('foreign','4548-4','A1c',99,'%'),subject:{reference:'Patient/other'}}],Procedure:[proc('retinal','722161008','Diabetic retinal eye exam'),proc('echo','433236007','Transthoracic echocardiography'),proc('not-done','433236007','Transthoracic echocardiography','not-done'),proc('dental','241046008','Dental X-ray'),proc('dxa','999999','Bone density test')]};
+const convert=()=>mapRecord(patient,input,'https://example.test/fhir',new Date('2026-12-09T12:00:00Z'));
+test('condition suggestions contain only matching actual patient resources',()=>{
+  const d=convert().patientData, dm=d.conds.find(c=>c.code==='44054006'), hf=d.conds.find(c=>c.code==='88805009'), other=d.conds.find(c=>c.code==='160903007');
+  assert.equal(d.labs.length,3);
+  assert.deepEqual(d.labsBy[dm.key].map(k=>d.labs.find(l=>l.key===k).name),['A1c']);
+  assert.deepEqual(d.labsBy[hf.key].map(k=>d.labs.find(l=>l.key===k).name),['NT-proBNP']);
+  assert.equal(dm.suggestedStudies[0].entries[0].id,'Procedure/retinal');
+  assert.equal(hf.suggestedStudies[0].entries.length,1);
+  assert.equal(other.testGuide.length,0);
+  assert.deepEqual(dm.docLabs,[]);
+  assert(dm.testGuide.includes('Kidney function (eGFR)'));
+  assert(!d.labs.some(l=>l.name.includes('eGFR')));
+  assert(d.conds.find(c=>c.code==='64859006').suggestedStudies.some(g=>g.key==='dxa'));
+});
+test('condition cards show dated suggested procedures and allow hiding them',()=>{
+  const win={HTT_RECORD:convert(),localStorage:{getItem:()=>null,setItem:()=>{}},HTT_TESTS:tests,HTT_DOSE_ENTRY:dose};
+  class DCLogic {constructor(){} setState(p){this.state={...this.state,...p}}}
+  const source=fs.readFileSync(require.resolve('../assets/app.js'),'utf8');
+  const Component=new Function('window','DCLogic',source+'\nreturn Component;')(win,DCLogic);
+  const app=new Component({});
+  const key=win.HTT_RECORD.patientData.conds.find(c=>c.code==='44054006').key;
+  const getCard=()=>app.renderVals().tables.find(t=>t.ckey===key);
+  const card=getCard();
+  assert(card.rows.some(r=>r.label==='A1c'&&r.isSuggestedTest&&r.hasRel));
+  assert.equal(card.rows.find(r=>r.label==='Diabetic retinal examination').dots.length,1);
+  const chip=card.chipGroups.find(g=>g.title==='Procedures & studies').chips[0];
+  assert.equal(chip.pressed,'true');chip.toggle();
+  assert(!getCard().rows.some(r=>r.label==='Diabetic retinal examination'));
+  getCard().chipGroups.find(g=>g.title==='Procedures & studies').chips[0].toggle();
+  assert.equal(getCard().rows.find(r=>r.label==='Diabetic retinal examination').dots.length,1);
+});

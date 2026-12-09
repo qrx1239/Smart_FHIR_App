@@ -750,7 +750,7 @@ class Component extends DCLogic {
     const studyRow = (group,ctx,rel) => {
       const byMonth = new Map();
       for (const entry of group.entries) {
-        const at=parseM(entry.date);
+        const at=parseM(String(entry.date || '').slice(0,10));
         if(!at) continue;
         const m=MI(at[0],at[1]);
         if(!inR(m)) continue;
