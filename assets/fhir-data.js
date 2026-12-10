@@ -399,7 +399,7 @@
     for (const c of conditions) for (const r of c.sourceRecords || []) {
       if (r.resource.id) conditionAliases['condition-' + r.resource.id] = c.key;
     }
-    const patientData = {name: patientName(patient) + ' · ' + patientAge(patient, now), label: patientName(patient), since: Math.floor(minMonth / 12), conditionAliases,
+    const patientData = {syntheticDemo: (patient.identifier || []).some(i => i.system === 'https://health-through-time.example/synthetic'), name: patientName(patient) + ' · ' + patientAge(patient, now), label: patientName(patient), since: Math.floor(minMonth / 12), conditionAliases,
       chips: ['', '', dates.length ? 'Records back to ' + Math.floor(minMonth / 12) : 'No dated records returned'],
       conds: conditions, labs, labsBy, rel, acute, dated, otherVisits, reviews: [], reports: [], views: [], conf: {}, presc,
       q2: {meds: Array.from(medications.keys()).slice(0, 3), labs: labs.slice(0, 3).map(x => x.key), from: minMonth}};
