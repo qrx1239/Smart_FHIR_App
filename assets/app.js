@@ -836,8 +836,21 @@ class Component extends DCLogic {
         dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: limits.map(x=>({top:yOf(x.value),label:x.label,title:x.title})), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
     };
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
+    // Display only: retain original medication identity and source orders.
+    const medicineParts = name => {
+      const strength = name.match(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|µg|ug|g|units?|iu|meq|mmol|%)\b(?:\s*\/\s*(?:\d+(?:\.\d+)?\s*)?(?:mg|mcg|g|ml|l|units?))?/i);
+      if (!strength || strength.index < 1) return {name, strength:''};
+      const prefix=name.slice(0,strength.index).trim();
+      const tail=name.slice(strength.index);
+      // Do not shorten combination products or ambiguous names with additional ingredients.
+      if (!prefix || /\b(?:and|with)\s*$/i.test(prefix) || /\b(?:and|with)\b/i.test(tail) || /\/\s*[A-Za-z]+(?![A-Za-z])/i.test(prefix) || /\d/.test(prefix)) return {name,strength:''};
+      const rest=tail.slice(strength[0].length).trim();
+      if (rest && !/^(?:(?:oral|extended|delayed|release|immediate|film|coated|chewable|disintegrating|sublingual|buccal|topical|inhalation|nasal|ophthalmic|otic|rectal|vaginal|injectable|injection|solution|suspension|tablet|capsule|cream|ointment|patch|spray|powder|gel|pill|liquid|for|enteric|24|12|hour|hr|er|xr|sr|dr|[ -])+s?)(?:\s*\[[^\]]+\])?$/i.test(rest)) return {name,strength:''};
+      return {name:prefix.charAt(0).toUpperCase()+prefix.slice(1),strength:strength[0]};
+    };
     const medRow = (name, ctx, rel, extraSub, view) => {
       const M = MEDS[name]; if (!M) return null;
+      const displayMed = medicineParts(name);
       const PE = (st.pedit[pid] || {})[name];
       const origTxt = origOf(M);
       const peSeg = PE && !window.HTT_RECORD ? [name + '-pe', parseM(PE.start) || (M.segs[0] && M.segs[0][1]) || [Math.floor(NOWM / 12), NOWM % 12 + 1], PE.status === 'stopped' ? (parseM(PE.stop) || [2026, 12]) : null, PE.dose, 'pe', { t: name + ' · updated by patient', c: '#C11574', l: [['Dose (patient)', PE.dose || 'Not given'], ['Taking it?', PE.status === 'active' ? 'Yes' : 'No'], ['Dates (patient)', fmtD(PE.start) + ' – ' + (PE.status === 'stopped' ? fmtD(PE.stop) : 'now')], ['Changed by', PE.by], ['Changed on', PE.when], ['Original record', origTxt]], n: 'The original record is kept. Both appear in this session only.' }] : null;
@@ -848,6 +861,7 @@ class Component extends DCLogic {
       const AV = view && view.added;
       const segs = SEGS.map((s) => {
         const [id, a, b, label, kind, d] = s;
+        const displaySig = window.HTT_RECORD && displayMed.strength && kind !== 'gap' ? 'Strength: ' + displayMed.strength + (label ? ' · ' + label : ' · Directions not supplied') : label;
         const sm = MI(a[0], a[1]), em = b ? MI(b[0], b[1]) : NOWM + 1;
         if (em < rFrom || sm > rTo + 1) return null;
         const left = Math.max(0, pos(sm)), right = Math.min(100, pos(em));
@@ -861,7 +875,7 @@ class Component extends DCLogic {
         const needConf = P && !gap && s === lastSeg && ((!cst && medActive && !b) || cst === 'no' || cst === 'unsure');
         const dotBg = cst === 'no' ? '#D92D20' : cst === 'unsure' ? '#F79009' : '#fff', dotBorder = cst === 'no' || cst === 'unsure' ? '#fff' : '#067647';
         return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 14 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', needs patient confirmation' : ''),
-          pick: () => { pick(id)(); if (P && !gap) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && label ? (gap ? label : pfd(label)) : '',
+          pick: () => { pick(id)(); if (P && !gap) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : pfd(displaySig)) : '', orderCaption: !!window.HTT_RECORD && !gap && width <= 8 && !!displaySig, caption: pfd(displaySig), captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)',
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
           bg: gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
           fg: active ? '#067647' : '#912018', border: gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (AV ? '\nAdded to view (display only)' : '')));
@@ -878,7 +892,7 @@ class Component extends DCLogic {
       const allM = M.segs.map((g2) => [MI(g2[1][0], g2[1][1]), g2[2] ? MI(g2[2][0], g2[2][1]) : NOWM]);
       const spanLo = Math.min.apply(null, allM.map((x) => x[0])), spanHi = Math.max.apply(null, allM.map((x) => x[1]));
       const fl = view && view.flash;
-      const rowObj = R(Object.assign({ label: name, color: AV ? '#6941C6' : '#101828', hasSub: true, sub: extraSub || (P && M.why ? M.why : M.sub), subColor: medActive ? '#067647' : '#912018',
+      const rowObj = R(Object.assign({ label: displayMed.name, fullLabel: name, color: AV ? '#6941C6' : '#101828', hasSub: true, sub: extraSub || (P && M.why ? M.why : M.sub), subColor: medActive ? '#067647' : '#912018',
         hasTags: tags.length > 0, tags, badge: badgeFor('med:' + name, ctx), pop: popFor('med:' + name, ctx), cpop: confPopFor(name, ctx), segs, ticks, dots: marks, h: 40,
         domId: 'row-' + ctx + '-' + name.replace(/[^A-Za-z0-9]/g, ''),
         lblBg: AV ? '#F9F5FF' : '#F2F4F7', lblBorder: AV ? '3px solid #7F56D9' : '3px solid #F2F4F7',
