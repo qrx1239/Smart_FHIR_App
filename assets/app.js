@@ -19,14 +19,14 @@ class Component extends DCLogic {
     const conf = {}; Object.keys(this.D).forEach((k) => { conf[k] = Object.assign({}, this.D[k].conf || {}); });
     let conditionPrefs = {};
     try { const parsed = JSON.parse(window.localStorage.getItem(this.storageKey + ':conditions') || '{}'); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) conditionPrefs = parsed; } catch (_) {}
-    this.state = { testPicker: {}, manualTests: {}, conditionMode: 'main', conditionChooser: false, conditionQuery: '', conditionPrefs, dxAns: {}, dxOpen: '', medQ: '', medAll: false, custDates: false, openPt: {}, chipOpen: {}, connSt: {}, connAdd: false, howTo: false, caFlags: {}, caNotes: {}, caUI: { mode: '', key: '', reason: '', comment: '', text: '' }, caErr: '', shareExp: '7 days', allergies: {}, uAdds: {}, addForm: { open: false, vals: {}, kind: '' }, addErr: '', sTopic: 'meds', sDet: null, shareSel: { meds: true, conds: true, allergies: false, tests: false, procs: false, vax: false, visits: false }, mTab: 'timeline', rq: {}, rqEdit: null, rTab: 'meds', showPast: false, shareOpen: false, onsetEd: { dol: {}, bc: {}, mm: {}, pc: {} }, onsetOpen: null, onsetVal: '', pedit: { dol: {}, bc: {}, mm: {}, pc: {} }, editPop: null, pe: { amount: '', unit: '', frequency: '', directions: '', status: 'active', start: '', stop: '' }, peErr: '', conf, confPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', shlDone: {}, pid: 'dol', view: 'clin', mode: 'cond', rFrom: NOW - 59, rTo: NOW, focus: null, changed: false, notes: true, open, labsBy, rev,
+    this.state = { testPicker: {}, manualTests: {}, conditionMode: 'main', conditionChooser: false, conditionQuery: '', conditionPrefs, dxAns: {}, dxOpen: '', medQ: '', medAll: false, custDates: false, openPt: {}, chipOpen: {}, connSt: {}, connAdd: false, howTo: false, caFlags: {}, caNotes: {}, caUI: { mode: '', key: '', reason: '', comment: '', text: '' }, caErr: '', shareExp: '7 days', allergies: {}, uAdds: {}, addForm: { open: false, vals: {}, kind: '' }, addErr: '', sTopic: 'meds', sDet: null, shareSel: { meds: true, conds: true, allergies: false, tests: false, procs: false, vax: false, visits: false }, mTab: 'timeline', rq: {}, rqEdit: null, rTab: 'meds', showPast: false, shareOpen: false, onsetEd: { dol: {}, bc: {}, mm: {}, pc: {} }, onsetOpen: null, onsetVal: '', pedit: { dol: {}, bc: {}, mm: {}, pc: {} }, editPop: null, pe: { amount: '', unit: '', frequency: '', directions: '', status: 'active', start: '', stop: '' }, peErr: '', conf, confPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', shlDone: {}, pid: 'dol', view: 'pat', mode: 'cond', rFrom: NOW - 59, rTo: NOW, focus: null, changed: false, notes: true, open, labsBy, rev,
       picked: null, hover: null, added: mk(() => []), conds: mk(() => []), reports: mk(() => []), hidden: mk(() => ({})), extra: mk(() => ({})),
       imgOn: mk(() => ({})), moreLabs: mk(() => ({})), histOpen: null, histQ: '', flash: null, revPop: null, rdErr: '', bAdded: mk(() => []), cust: null, addPick: '', sel, saved, savedOn: null, saveName: '', bSearch: '', bPanel: true,
       formFor: null, fErr: '', f: this.blank(), revOpen: false, revFilter: 'open', revExp: null, rd: { response: '', outcome: 'Confirmed, no change needed' },
       resp: { choice: '', comment: '' }, respSent: null };
     if (window.HTT_RECORD) {
       // Presentation mode only: the SMART token still belongs to the original authenticated user.
-      this.state.view = 'clin';
+      this.state.view = 'pat';
       this.state.medAll = true;
       this.state.rTo = window.HTT_RECORD.maxMonth;
       this.state.allergies.dol = window.HTT_RECORD.allergies;
@@ -472,7 +472,7 @@ class Component extends DCLogic {
 
   renderVals() {
     const st = this.state, pid = st.pid, PT = this.D[pid];
-    const P = st.view === 'pat', T = (c, p) => (P ? p : c);
+    const P = true, T = (c, p) => (P ? p : c);
     const MI = (y, m) => y * 12 + (m - 1);
     const MD = (y, m, d) => MI(y, m) + ((d || 1) - 1) / 31;
     const MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -682,7 +682,7 @@ class Component extends DCLogic {
     };
     const revealCondition = (key) => {
       chooseCondition(key, true);
-      const field = this.state.view === 'pat' ? 'openPt' : 'open';
+      const field = 'openPt';
       this.setState({ [field]: Object.assign({}, this.state[field], { [pid]: Object.assign({}, (this.state[field] || {})[pid], { [key]: true }) }), mode: 'cond', mTab: 'timeline' });
       setTimeout(() => { document.getElementById('card-' + key)?.scrollIntoView({behavior:'smooth',block:'start'}); }, 50);
     };
@@ -1417,7 +1417,7 @@ class Component extends DCLogic {
     const allOpen = condTables.length > 0 && condTables.every(t => open[t.ckey]);
     const pidBtns = Object.keys(this.D).map((k) => ({ label: this.D[k].label, pressed: String(pid === k), style: pid === k ? 'background:#4338CA;color:#fff;border:1.5px solid #4338CA;font-weight:700' : 'background:#fff;color:#312E81;border:1.5px solid #A5B4FC',
       pick: () => this.setState({ pid: k, picked: null, hover: null, formFor: null, revExp: null, respSent: null, cust: null, savedOn: null, focus: null, rFrom: NOWM - 59, rTo: NOWM }) }));
-    const viewBtns = [['clin', 'Clinician view'], ['pat', 'Patient view']].map(([v, label]) => ({ label, pressed: String(st.view === v), style: st.view === v ? 'background:#1849A9;color:#fff;border:1.5px solid #1849A9' : 'background:#fff;color:#344054;border:1.5px solid #D0D5DD', pick: () => this.setState({ view: v, formFor: null, fErr: '', revExp: null, cust: null, confPop:null, editPop:null, peErr:'', caUI:{mode:'',key:'',reason:'',comment:'',text:''}, mTab:'timeline', rTab:'meds', sDet:null, revOpen:false, sTopic:'meds' }) }));
+    const viewBtns = [];
     const modeTabs = [['cond', 'Auto-built by condition'], ['build', 'Build my view']].map(([v, label]) => ({ label, pressed: String(st.mode === v), style: st.mode === v ? 'background:#fff;color:#101828;box-shadow:0 1px 3px rgba(16,24,40,0.15)' : 'background:transparent;color:#344054', pick: () => this.setState({ mode: v }) }));
     const focusEv = ACUTE.find((e) => e.id === st.focus);
 
@@ -1718,7 +1718,7 @@ class Component extends DCLogic {
       shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => this.setState({ shareOpen: !this.state.shareOpen }), shareItems, shareCount: shareItems.length,
       signedInAs: window.HTT_RECORD ? pname + ' (sandbox patient)' : P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
       viewBarBg: P ? '#1570EF' : '#1D2939', viewBarFill: '#FFFFFF', viewTitle: P ? 'Patient view' : 'Clinician view', viewIcon: P ? '' : '🩺',
-      pidBtns, viewBtns, showRecordViewSwitch:!!window.HTT_RECORD, modeTabs, ptName: PT.name, ptShort: PT.name.split(' · ')[0], ptAge: 'Age ' + (PT.name.split(' · ')[1] || ''), chips: [ALL.filter((c) => !c.unassigned && c.key !== 'ua').length + ' conditions', curNames.length + ' current meds · ' + pastNames.length + ' past', PT.chips[2]],
+      pidBtns, viewBtns, showRecordViewSwitch:false, modeTabs, ptName: PT.name, ptShort: PT.name.split(' · ')[0], ptAge: 'Age ' + (PT.name.split(' · ')[1] || ''), chips: [ALL.filter((c) => !c.unassigned && c.key !== 'ua').length + ' conditions', curNames.length + ' current meds · ' + pastNames.length + ' past', PT.chips[2]],
       eyebrow: T('Longitudinal clinical history · Synthetic patient', 'Your health timeline · Sample patient (synthetic data)'),
       aboutHead: T('About this data.', 'About this page.'),
       aboutText: T('Data exchange limitations may result in incomplete or inaccurate information; verify relevant details before making clinical decisions.', 'Some information may be missing or incorrect because healthcare systems don’t always share complete records; review it with your care team.'),
