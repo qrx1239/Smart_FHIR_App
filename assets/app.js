@@ -1590,9 +1590,48 @@ class Component extends DCLogic {
     };
     const curNames = MEDORDER.filter(isCurrent).sort(alphabeticMedicines);
     const pastNames = MEDORDER.filter((n) => !isCurrent(n)).sort(alphabeticMedicines);
-    const MQ = (st.medQ || '').trim().toLowerCase(), curHit = MQ ? curNames.filter((n) => n.toLowerCase().indexOf(MQ) >= 0) : curNames, curLim = !MQ && !st.medAll ? curHit.slice(0, 5) : curHit;
-    const medItems = [{ isHead: true, isMed: false, isToggle: false, label: (window.HTT_RECORD ? 'Active medication orders (' : (P ? 'Current medicines (' : 'Current medications (')) + curNames.length + ')' }].concat(curLim.map(mkItem).map((x) => P ? Object.assign({}, x, { statusText: x.statusText.replace('Needs your review', 'Needs review').replace('Confirmed by you', 'Confirmed'), pres: presNow(x.name), chev: '›' }) : Object.assign({}, x, { pres: presNow(x.name), chev: '›' })))
-      .concat(pastNames.length ? [{ isToggle: true, isMed: false, isHead: false }] : []).concat(st.showPast ? pastNames.map(mkItem) : []);
+    // Categorize from recorded route, never from a drug name or presumed care setting.
+    const routeCategory = (n, current) => {
+      const M=MEDS[n], bucket=(v)=>{
+        const x=String(v||'').trim().toLowerCase();
+        if(!x)return '';
+        if(/\b(?:intravenous|iv|infusion)\b/.test(x)||x==='47625008')return 'Intravenous medications';
+        if(/\b(?:subcutaneous|intramuscular|intradermal|injection|injectable|sc|sq|im)\b/.test(x)||['34206005','78421000','372464004'].includes(x))return 'Injections';
+        if(/\b(?:oral|orally|by mouth|po)\b/.test(x)||x==='26643006')return 'Oral medications';
+        if(/\b(?:topical|cutaneous|transdermal|on skin)\b/.test(x)||['6064005','45890007'].includes(x))return 'Topical medications';
+        if(/\b(?:inhalation|inhaled|inhalational|nebulized|nebulised)\b/.test(x)||x==='18679011000001101')return 'Inhaled medications';
+        if(/\b(?:ophthalmic|ocular|otic|nasal|rectal|vaginal|sublingual|buccal|enteral)\b/.test(x))return 'Other routes';
+        return '';
+      };
+      const routes=d=>{
+        const r=d.route||{};
+        const found=[bucket(r.text),...(r.coding||[]).flatMap(c=>[bucket(c.display),c.system==='http://snomed.info/sct'?bucket(c.code):''])].filter(Boolean);
+        if(found.length)return [...new Set(found)];
+        // A supplied SIG may explicitly state the route even when structured route is absent.
+        const sig=String(d.text||'');
+        if(/\b(?:oral|orally|by mouth|intravenous|subcutaneous|intramuscular|topical|inhaled|inhalation|transdermal|ophthalmic|otic|nasal|rectal|vaginal|sublingual|buccal)\b/i.test(sig))return [bucket(sig)].filter(Boolean);
+        return [];
+      };
+      const orders=(M.sourceOrders||[]).map(x=>x.resource).filter(Boolean);
+      const active=orders.filter(r=>r.status==='active');
+      const chosen=current&&active.length?active:orders;
+      const found=[...new Set(chosen.flatMap(r=>(r.dosageInstruction||[]).flatMap(routes)))];
+      if(!found.length && !chosen.length)found.push(...new Set((M.sourceDispenses||[]).flatMap(x=>(x.resource?.dosageInstruction||[]).flatMap(routes))));
+      if(!found.length && !window.HTT_RECORD){const v=bucket(M.route);if(v)found.push(v);}
+      return found.length>1?'Multiple recorded routes':found[0]||'Route not recorded';
+    };
+    const routeGroups=['Oral medications','Topical medications','Inhaled medications','Injections','Intravenous medications','Other routes','Multiple recorded routes','Route not recorded'];
+    const groupedMedItems=(names,current,make)=>routeGroups.flatMap(label=>{
+      const members=names.filter(n=>routeCategory(n,current)===label);
+      return members.length?[{isRouteHead:true,label:label+' ('+members.length+')'},...members.map(make)]:[];
+    });
+    const MQ = (st.medQ || '').trim().toLowerCase(), curHit = MQ ? curNames.filter(n=>n.toLowerCase().includes(MQ)) : curNames;
+    const pastHit=MQ?pastNames.filter(n=>n.toLowerCase().includes(MQ)):pastNames;
+    const activeItem=n=>{const x=mkItem(n);return Object.assign({},x,{statusText:P?x.statusText.replace('Needs your review','Needs review').replace('Confirmed by you','Confirmed'):x.statusText,pres:presNow(n),chev:'›'});};
+    const medItems=[{isHead:true,isMed:false,isToggle:false,label:(window.HTT_RECORD?'Active medication orders (':(P?'Current medicines (':'Current medications ('))+curNames.length+')'}]
+      .concat(groupedMedItems(curHit,true,activeItem))
+      .concat(pastHit.length?[{isToggle:true,isMed:false,isHead:false}]:[])
+      .concat(st.showPast?groupedMedItems(pastHit,false,n=>Object.assign({},mkItem(n),{chev:'›'})):[]);
 
     const tabSel = 'background:#fff;color:#101828;box-shadow:0 1px 3px rgba(16,24,40,0.12)', tabOff = 'background:transparent;color:#475467';
     const showTabs = P, showRTabs = true, medTab = st.rTab === 'meds';
@@ -1996,7 +2035,7 @@ class Component extends DCLogic {
       hdBg: '#173550', hdLine: '1px solid #173550', hdTxt: '#FFFFFF', hdSub: '#D9E7F5', hdLink: '#D9E7F5', hdSize: '20px',
       storyStyle: 'border: 1.5px solid #1849A9; background: #fff; color: #1849A9;', chipPad: '10px 16px 12px 16px',
       showTabsC: false, scMax: '72vh', scRadius: '16px', medHeadStyle: 'text-transform:none;letter-spacing:0;font-size:16px;color:#101828',
-      medQ: st.medQ || '', onMedQ: (e) => this.setState({ medQ: e.target.value }), medMoreShow: !(st.medQ || '').trim() && curNames.length > 5, medMoreLbl: st.medAll ? 'Show fewer' : 'View all ' + curNames.length + (P ? ' medicines →' : ' medications →'), medMore: () => this.setState({ medAll: !this.state.medAll }), medNoMatch: !!(st.medQ || '').trim() && curHit.length === 0,
+      medQ: st.medQ || '', onMedQ: (e) => this.setState({ medQ: e.target.value }), medMoreShow: false, medMoreLbl: st.medAll ? 'Show fewer' : 'View all ' + curNames.length + (P ? ' medicines →' : ' medications →'), medMore: () => this.setState({ medAll: !this.state.medAll }), medNoMatch: !!(st.medQ || '').trim() && curHit.length === 0,
       ptSpanBtns: spanBtns.map((b) => ({ label: ({ 'Last 1 yr': 'Last year', 'Last 5 yrs': 'Last 5 years', 'Last 10 yrs': 'Last 10 years' })[b.label] || (b.label.indexOf('All') === 0 ? 'All time' : b.label), pressed: b.pressed, pick: b.pick, style: b.pressed === 'true' ? 'background:#1849A9;color:#fff;border-color:#1849A9;font-weight:700' : 'background:#fff;color:#344054;border-color:#D0D5DD' })),
       custOpen: !!st.custDates, custStr: String(!!st.custDates), toggleCust: () => this.setState({ custDates: !this.state.custDates }), custStyle: st.custDates ? 'background:#EFF4FF;color:#1849A9;border-color:#1849A9' : 'background:#fff;color:#344054;border-color:#D0D5DD',
       ptRange: (() => { const fm = (v) => { const d = new Date(toStr(v) + '-01T00:00:00'); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }; return fm(rFrom) + ' – ' + fm(rTo); })(), tabsStyle: P ? 'display:none' : '', ptModeLbl: st.mode === 'build' ? (P ? 'Back to my conditions' : 'Back to conditions') : (P ? 'Build my own timeline' : 'Build custom view'), ptModeToggle: () => this.setState({ mode: this.state.mode === 'build' ? 'cond' : 'build', bPanel: false }),
