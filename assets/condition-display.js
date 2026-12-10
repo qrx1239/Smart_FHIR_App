@@ -59,7 +59,11 @@
     const rank=c=>system(c.system)===SYSTEM ? 0 : system(c.system)===ICD ? 1 : 2;
     codings.sort((a,b)=>rank(a)-rank(b) || (a.system+'|'+a.code).localeCompare(b.system+'|'+b.code));
     if (!codings.length) return null; // Similar labels alone never establish a duplicate.
+    // The two explicit ICD-10-CM stage-3 CKD codes describe successive stages
+    // of the same disease. Group only single-code records with matching body sites;
+    // retain each exact source code and stage in the condition history.
     const concepts=[...new Set(codings.map(c=>system(c.system)+'|'+c.code))].sort();
+    if(concepts.length===1 && [ICD+'|N18.31',ICD+'|N18.32'].includes(concepts[0])) concepts[0]=ICD+'|N18.stage-3';
     const sites=(r.bodySite || []).map(x=>(x.coding || []).filter(y=>y.system && y.code).map(y=>system(y.system)+'|'+y.code).sort().join('&') || x.text || '').sort();
     return JSON.stringify([concepts,sites]);
   }
