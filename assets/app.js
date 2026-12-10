@@ -905,6 +905,15 @@ class Component extends DCLogic {
       if(injection)return injection[1]+' under the skin '+injection[3];
       return pfd(sig);
     };
+    // Timeline labels are dose only; full directions remain in details and hover.
+    const timelineDose = (product, raw) => {
+      const sig=String(raw||'').trim();
+      const normalized=conciseSig(product,sig);
+      if(!sig || /^(?:Directions|Administration dose) not (?:supplied|recorded)/i.test(sig))return '';
+      const dose=normalized.match(/^(?:Qty:\s*|Take\s+|Inject\s+|Apply\s+|Give\s+|Infuse\s+)?(\d[\d,]*(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?(?:\s*(?:–|to|-)\s*\d[\d,]*(?:\.\d+)?)?\s*(?:mg|mcg|µg|μg|g|mL|L|units?|IU|mEq|mmol|tablets?|capsules?|puffs?|drops?|sprays?|patch(?:es)?)(?:\s*\/\s*(?:m2|m²|kg|mL|L|hr|h|day|d|(?:\d+(?:\.\d+)?\s*)?(?:mg|mcg|g|units?)))?)(?=\s|[·,;.]|$)/i);
+      if(dose)return dose[1].replace(/\s*\/\s*/g,'/').replace(/\/m2\b/g,'/m²');
+      return '';
+    };
     const medRow = (name, ctx, rel, extraSub, view) => {
       const M = MEDS[name]; if (!M) return null;
       const displayMed = medicineParts(name);
@@ -925,7 +934,7 @@ class Component extends DCLogic {
       const AV = view && view.added;
       const segs = SEGS.map((s) => {
         const [id, a, b, label, kind, d] = s;
-        const displaySig = window.HTT_RECORD && kind !== 'gap' ? conciseSig(displayMed,label) : label;
+        const displaySig = kind === 'gap' ? '' : timelineDose(displayMed,label);
         const sm = d?.startMonth ?? MI(a[0], a[1]), em = d?.endMonth ?? (b ? MI(b[0], b[1]) : NOWM + 1);
         if (em < rFrom || (em===rFrom && sm<rFrom) || sm >= rTo + 1) return null;
         const left = Math.max(0, pos(sm)), right = Math.min(100, pos(em));
@@ -942,7 +951,7 @@ class Component extends DCLogic {
         const needConf = window.HTT_RECORD ? canReview && (!cst || cst === 'unsure') : canReview && s === lastSeg && ((!cst && medActive && !b) || cst === 'unsure');
         const dotBg = '#fff', dotBorder = '#067647';
         return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 20 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', Needs your review' : ''),
-          pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:(disp && !!d.hasSupply)||admin, isOrderMarker:orderMark, isDoseChange:orderMark&&!!d.directionsChange, isAdministration:admin, markerStyle:orderMark ? (d.directionsChange?'width:12px;height:12px;border-radius:2px;transform:translate(-50%,1px) rotate(45deg);padding:0;min-width:0':'width:12px;height:12px;border-radius:50%;transform:translate(-50%,1px);padding:0;min-width:0') : admin?'border-radius:4px':'', actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
+          pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !orderMark && displaySig ? displaySig : '', orderCaption: false, caption: displaySig, sourceName:name, sourceId:id, isSupply:(disp && !!d.hasSupply)||admin, isOrderMarker:orderMark, isDoseChange:orderMark&&!!d.directionsChange, isAdministration:admin, markerStyle:orderMark ? (d.directionsChange?'width:12px;height:12px;border-radius:2px;transform:translate(-50%,1px) rotate(45deg);padding:0;min-width:0':'width:12px;height:12px;border-radius:50%;transform:translate(-50%,1px);padding:0;min-width:0') : admin?'border-radius:4px':'', actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
           bg: orderMark && d.directionsChange ? '#D97706' : admin ? '#BFE5DF' : disp&&d.hasSupply ? '#D5E5FA' : orderMark&&!needConf ? '#667085' : gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
           fg: admin ? '#0F766E' : neutral ? '#475569' : active ? '#067647' : '#912018', border: orderMark&&d.directionsChange ? '1px solid #B45309' : admin ? '1px solid #0F766E' : disp&&d.hasSupply ? '1px solid #1849A9' : orderMark&&!needConf ? '1px solid #475467' : gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (needConf ? '\nNeeds your review' : '') + (AV ? '\nAdded to view (display only)' : '')));
@@ -952,7 +961,7 @@ class Component extends DCLogic {
       if (window.HTT_RECORD && (segs.length || PE)) {
         const latest = segs.length ? segs.reduce((a,b)=>a.left>=b.left?a:b) : null;
         if (!PE) {
-          if(latest)latest.orderCaption = !latest.isSupply && !!latest.caption; for(const seg of segs)if(seg.isDoseChange)seg.orderCaption=true;
+          if(latest)latest.orderCaption = !latest.isSupply && !!latest.caption; for(const seg of segs)if(seg.isDoseChange && seg.caption)seg.orderCaption=true;
         } else {
           const reported = PE.status === 'stopped' ? T('Patient reports stopped','You reported stopping') : T('Patient reported: ','You reported: ') + pfd(PE.dose || 'Directions not supplied');
           const id = 'reported-regimen:' + ctx + ':' + name;
@@ -960,7 +969,7 @@ class Component extends DCLogic {
           const left = pos(NOWM);
           if(left>=0 && left<=100) {
             const tip = reported+'\n'+(PE.when||'')+'\nOriginal record: '+origTxt;
-            segs.push(Object.assign({left,width:0,mid:left,needConf:false,padL:0,label:'',orderCaption:true,caption:reported,reportedCaption:true,captionAlign:'right: '+(100-left)+'%; transform: translateX(-6px)',bg:PE.status==='stopped'?'#FEE4E2':'#ABEFC6',fg:PE.status==='stopped'?'#912018':'#067647',border:PE.status==='stopped'?'1px solid #F97066':'1px solid #47CD89',shadow:'none',pick:pick(id),hideBar:true,barDisplay:'none',barTop:8,barHeight:22,captionTop:8},hover(id,left,tip)));
+            segs.push(Object.assign({left,width:0,mid:left,needConf:false,padL:0,label:'',orderCaption:true,caption:PE.status==='stopped'?'Stopped':(timelineDose(displayMed,PE.dose)||'Updated'),reportedCaption:true,captionAlign:'right: '+(100-left)+'%; transform: translateX(-6px)',bg:PE.status==='stopped'?'#FEE4E2':'#ABEFC6',fg:PE.status==='stopped'?'#912018':'#067647',border:PE.status==='stopped'?'1px solid #F97066':'1px solid #47CD89',shadow:'none',pick:pick(id),hideBar:true,barDisplay:'none',barTop:8,barHeight:22,captionTop:8},hover(id,left,tip)));
           } else if(latest)latest.orderCaption=!!latest.caption;
         }
       }
