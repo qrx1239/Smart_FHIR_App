@@ -80,7 +80,7 @@ test('every patient condition table keeps its legend and add actions when collap
     const heading=card.querySelector('.sechead');
     if (heading.getAttribute('aria-expanded')==='true') {heading.click();await settle();}
     assert.equal(card.querySelector('.sechead').getAttribute('aria-expanded'),'false');
-    assert.match(card.textContent,/Recorded condition/);assert.match(card.textContent,/Test result/);
+    assert.match(card.textContent,/Condition milestones/);assert.match(card.textContent,/Test result/);
     assert(namedButton(card,'+ Add medication to table'));
     assert(namedButton(card,'+ Add something we’re missing'));
   }
