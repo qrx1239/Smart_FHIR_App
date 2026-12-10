@@ -1605,27 +1605,75 @@ class Component extends DCLogic {
     // ---- condition stories (prototype: built from the record by rules; a real version would use AI)
     const storyOf = (c) => {
       if (window.HTT_RECORD) {
-        const intro = c.name + '. ' + c.plain + '. ' + (c.onset ? 'Onset recorded: ' + c.onset + '. ' : '');
+        const codes=(c.sourceRecords||[]).flatMap(r=>(r.resource?.code?.coding||[]).map(x=>x.code||''));
+        const name=c.name, lower=name.toLowerCase();
+        const kind=/kidney|\bckd\b/.test(lower)||codes.some(x=>/^N18/.test(x))?'kidney':/heart failure|cardiomyopathy/.test(lower)?'heart':/diabetes/.test(lower)?'diabetes':/cholesterol|lipid/.test(lower)?'lipids':/hypertension|high blood pressure/.test(lower)?'bp':/coronary|ischemic heart/.test(lower)?'coronary':'other';
+        const education={
+          kidney:['Your kidneys filter waste and extra fluid from your blood. Kidney disease can reduce how well they do this.','Blood pressure, blood sugar and kidney health are connected. Compare your kidney tests with your medicine history.','How has my kidney function changed? What can I do to help protect it?'],
+          heart:['Heart failure means the heart has difficulty pumping or filling with blood.','Compare heart function, visits and medicine changes on your timeline.','What changes should I watch for? What can I do to support my heart health?'],
+          diabetes:['Diabetes affects how your body manages blood sugar. A1c reflects average blood sugar over about three months.','Compare your blood sugar tests with treatment changes and visits.','What blood sugar goals are right for me? What habits could help me reach them?'],
+          lipids:['Cholesterol is a type of fat in your blood. LDL cholesterol can contribute to plaque in arteries.','Compare your cholesterol results with medicine changes.','What cholesterol goals are appropriate for me?'],
+          bp:['Blood pressure measures the force of blood against artery walls. High blood pressure can affect your heart and kidneys.','Compare blood pressure readings with medicine changes and visits.','What blood pressure goal is right for me? How should I track it at home?'],
+          coronary:['Coronary heart disease affects the arteries that supply blood to the heart.','Compare cholesterol tests, heart-related visits and medicines.','What can I do to lower my risk of future heart problems?'],
+          other:['Explore how this condition has appeared in your available health records.','Look for changes in your results, visits and medicines over time.','What changes in my records matter most? What can I do to support my health?']
+        }[kind];
+        const sections=[], section=(title,icon,color,items)=>sections.push({title,icon,color,items:items.map(t=>({t}))});
+        const whenText=v=>{const m=String(v||'').match(/^(\\d{4})-(\\d{2})/);return m&&+m[2]>=1&&+m[2]<=12?ML(MI(+m[1],+m[2])):'Date not recorded';};
+        const history=(c.history||[]).slice().sort((a,b)=>MI(a.at[0],a.at[1])-MI(b.at[0],b.at[1]));
+        const milestones=[];
+        for(const h of history){
+          for(const e of h.entries||[]){
+            const date=ML(MI(h.at[0],h.at[1]));
+            if(h.kind==='onset')milestones.push(date+': Your records say the condition began around this time.');
+            else if(h.kind==='firstRecorded')milestones.push(date+': The condition first appears in your available records'+(e.detail?' ('+e.detail+')':'')+'.');
+            else if(h.kind==='stage')milestones.push(date+': Your care team documented a change in stage or class: '+e.detail.replace(' → ',' to ')+'.');
+            else if(h.kind==='severity')milestones.push(date+': Your records describe a change in severity: '+e.detail.replace(' → ',' to ')+'.');
+            else if(h.kind==='assessment'&&e.detail)milestones.push(date+': Your care team noted: '+e.detail);
+            else if(h.kind==='ended')milestones.push(date+': An end or resolution date was recorded.');
+            else if(h.kind==='status'||h.kind==='verification')milestones.push(date+': The recorded condition status changed: '+e.detail.replace(' → ',' to ')+'.');
+          }
+        }
+        section('Where your journey began','◷','#54749E',milestones.length?milestones.slice(0,8):['No dated condition milestones are available in your records.']);
         const events=[];
         for(const n of MEDORDER.filter(n=>MEDS[n].links.some(l=>l.key===c.key))){
-          const M=MEDS[n], link=M.links.find(l=>l.key===c.key);
-          const product=medicineParts(n);
-          for(const x of M.sourceOrders || []){
-            const r=x.resource, sig=(r.dosageInstruction||[]).map(window.HTT_FHIR.dosageText).filter(Boolean).join('; ');
-            const notes=(r.note||[]).map(n=>n.text).filter(Boolean);
-            const reason=r.statusReason?.text || r.statusReason?.coding?.find(c=>c.display)?.display || '';
-            const when=r.authoredOn || '';
-            const status=r.status==='stopped'?'Order is marked stopped':r.status==='active'?'Active order in record':'Order status: '+(r.status||'not supplied');
-            const body=product.name+' — '+conciseSig(product,sig)+'. '+status+'.'+(reason?' Reason: '+reason+'.':'')+(notes.length?' Recorded note: '+notes.join('; '):'')+(link.rel==='sug'?' (Suggested connection to this condition.)':'');
-            events.push({when,body});
+          const M=MEDS[n], link=M.links.find(l=>l.key===c.key), product=medicineParts(n);
+          const orders=(M.sourceOrders||[]).slice().sort((a,b)=>String(a.resource.authoredOn||'').localeCompare(String(b.resource.authoredOn||'')));
+          let previous='';
+          for(const x of orders){
+            const r=x.resource,sig=(r.dosageInstruction||[]).map(window.HTT_FHIR.dosageText).filter(Boolean).join('; ');
+            const directions=sig?conciseSig(product,sig):'Directions not recorded';
+            const key=directions+'|'+r.status;
+            if(key===previous)continue;
+            previous=key;
+            const action=r.status==='stopped'?'A prescription was marked stopped for ':r.status==='cancelled'?'A prescription was marked cancelled for ':'A prescription was recorded for ';
+            events.push({when:r.authoredOn||'',body:whenText(r.authoredOn)+': '+action+product.name+' ('+directions+').'+(link.rel==='sug'?' This medicine may relate to this condition; the link is not documented.':'')});
           }
-          const PE0=(st.pedit[pid]||{})[n];
-          if(PE0)events.push({when:'9999',body:product.name+' — Your report ('+(PE0.when||'date not supplied')+'): '+(PE0.status==='stopped'?'not taking':PE0.dose||'directions not supplied')+'.'});
+          const PE0=(st.pedit[pid]||{})[n];if(PE0)events.push({when:'9999',body:'You reported '+product.name+': '+(PE0.status==='stopped'?'not taking':PE0.dose||'directions not supplied')+'.'});
         }
         events.sort((a,b)=>a.when.localeCompare(b.when));
-        const lines=[{isH:false,isB:false,isP:true,t:intro},{isH:true,isB:false,isP:false,t:'Medication history from your records'}].concat(events.length?events.map(e=>({isH:false,isB:false,isP:true,t:(e.when==='9999'?'':(e.when?'Order dated '+e.when.slice(0,10)+' · ':'Order date not supplied · '))+e.body})): [{isH:false,isB:false,isP:true,t:'No related medication orders were returned.'}]);
-        lines.push({isH:false,isB:false,isP:true,t:'Order dates and estimated medication supply do not establish actual use. Treatment notes are taken from the source; this story does not infer causes or recommend changes.'});
-        return {lines,teaser:c.plain,head:c.summary,rows:[],checks:[]};
+        section('How your treatment changed','✚','#067647',events.length?events.slice(-8).map(e=>e.body):['No related prescriptions were returned.']);
+        const keys=[...new Set([...(c.docLabs||[]),...(c.suggestedLabKeys||[]),...(PT.rel[c.key]||[])])];
+        const priority={kidney:/egfr|kidney function|creatinine|albumin/i,heart:/ejection|lvef|bnp/i,diabetes:/a1c|glucose/i,lipids:/ldl|cholesterol|triglyceride/i,bp:/blood pressure|systolic|diastolic/i,coronary:/ldl|cholesterol|ejection/i,other:/$^/}[kind];
+        const labs=keys.map(k=>LABS.find(l=>l.key===k)).filter(l=>l&&l.vals?.length).sort((a,b)=>Number(priority.test(b.name))-Number(priority.test(a.name)));
+        const trends=[];
+        for(const L of labs.slice(0,4)){
+          const values=L.vals.filter(v=>Number.isFinite(v[2])).slice().sort((a,b)=>MI(a[0],a[1])-MI(b[0],b[1]));
+          if(!values.length)continue;
+          const first=values[0],last=values[values.length-1],date=v=>ML(MI(v[0],v[1])),value=v=>v[2]+(L.unit&&L.unit!=='Not supplied'?' '+L.unit:'');
+          const sameMonth=MI(first[0],first[1])===MI(last[0],last[1]);
+          let line=L.name+': '+(sameMonth?'Recorded '+value(last)+' in '+date(last)+'.':value(first)+' in '+date(first)+' and '+value(last)+' in '+date(last)+'. The latest value is '+(last[2]>first[2]?'higher':last[2]<first[2]?'lower':'the same')+'.');
+          if(/egfr/i.test(L.name))line+=' eGFR estimates how well your kidneys filter blood.';
+          if(/ejection|lvef/i.test(L.name))line+=' This measures how much blood your heart pumps out with each beat.';
+          if(!sameMonth&&values.length>2){const middle=values.slice(1,-1);const extreme=middle.reduce((a,b)=>Math.abs(b[2]-first[2])>Math.abs(a[2]-first[2])?b:a);if(extreme[2]<Math.min(first[2],last[2])||extreme[2]>Math.max(first[2],last[2]))line+=' An intermediate result was '+value(extreme)+' in '+date(extreme)+'.';}
+          if(!(c.docLabs||[]).includes(L.key))line+=' Shown for comparison; the record does not explicitly link this test to the condition.';
+          trends.push(line);
+        }
+        const visits=ACUTE.filter(e=>e.rel?.[c.key]?.[0]==='doc');
+        for(const e of visits.slice(-3))trends.push(ML(e.m)+': '+ENC[e.type][0]+' linked to this condition in your records: '+e.name+'.');
+        section('How your health has changed','↗','#54749E',trends.length?trends:['No related dated test results or visits were returned.']);
+        section('Connections worth exploring','✧','#B54708',[education[1]]);
+        section('Looking ahead','✓','#067647',[education[2],'Bring your questions and timeline to your healthcare provider.']);
+        return {sections,intro:education[0],lines:[],teaser:education[0],head:c.summary,rows:[],checks:[]};
       }
 
       const ev = [], f = firstOf(c), oe = (st.onsetEd[pid] || {})[c.key], so = statusOf(c);
@@ -1748,7 +1796,7 @@ class Component extends DCLogic {
       sd = { title: c.name, color: '#1D2939', tag: so.icon + ' ' + so.label, tagStyle: so.style, lines: [[T('Status', 'Status'), so.label], [T('First recorded', 'First in your records'), f != null ? ML(f) : '—'], [(window.HTT_RECORD ? 'Onset from source' : T('Patient-stated onset', 'You said it started')), oe || c.onset || '—'], [window.HTT_RECORD ? 'Active medication orders' : T('Current meds', 'Current medicines'), meds.filter(isCurrent).join(', ') || '—'], [window.HTT_RECORD ? 'Other medication orders' : T('Past meds', 'Past medicines'), meds.filter((n) => !isCurrent(n)).join(', ') || '—']].concat((c.sourceRecords || []).flatMap(r => [['Source entry', r.id], ['Original record wording', r.name], ['Recorded', r.date], ['Clinical status', r.clinical], ['Verification status', r.verification], ['Onset from source', r.onset]].concat(r.stage ? [['Stage from source',r.stage]] : []).concat(r.notes ? [['Source notes',r.notes]] : []))),
         goLabel: 'Show on timeline', go: () => revealCondition(c.key) }; } }
     if (SD && SD.kind === 'story') { const c = ALL.find((x) => x.key === SD.id); if (c) { const so = storyOf(c);
-      sd = { title: c.name, color: '#1D2939', tag: '✦ Story', tagStyle: 'background:#F2F4F7;color:#1D2939;border:1px solid #D0D5DD', lines: [], story: so, goLabel: 'Show on timeline', go: () => revealCondition(c.key) }; } }
+      sd = { title: c.name, color: '#1D2939', tag: '✦ Story', tagStyle: 'background:#F2F4F7;color:#1D2939;border:1px solid #D0D5DD', lines: [], story: so, goLabel: 'Explore my timeline →', go: () => revealCondition(c.key) }; } }
     if (SD && SD.kind === 'uadd') { const u = UADD.find((x) => x.id === SD.id); if (u) { const cfg = ADDCFG[u.topic];
       sd = { title: (u.vals.kind && u.topic === 'visits' ? u.vals.kind + ': ' : '') + u.vals.name, color: '#101828', tag: uTag(u), tagStyle: uTagStyle(u), lines: cfg.fields.filter((f0) => f0.k !== 'name').map((f0) => [f0.label.replace(/ \(optional\)$/, ''), f0.type === 'date' ? (fullD(u.vals[f0.k]) || 'Not given') : (u.vals[f0.k] || 'Not given')]).concat([[T('Entered by', 'Added by'), u.by], [T('Date entered', 'Date added'), u.when], ['Source', T('Entered in this app, not from the record', 'Added in this app, not from your records')]]), goLabel: '', go: null }; } }
     if (SD && SD.kind === 'allergy') { const a = ALG.find((x) => x.id === SD.id); if (a) sd = { title: a.name, color: '#B42318', tag: a.kind || 'Allergy', tagStyle: 'background:#FEF3F2;color:#B42318;border:1px solid #FECDCA', lines: [['Type', a.kind || 'Allergy'], [T('Reaction', 'Reaction'), a.reaction || 'Not recorded'], [T('Entered by', 'Added by'), a.by], [T('Date entered', 'Date added'), a.when], [T('Source', 'Source'), a.src === 'fhir' ? 'FHIR AllergyIntolerance' : a.src === 'pt' ? 'Patient reported' : 'Clinician entered']], goLabel: '', go: null }; }
@@ -1815,7 +1863,7 @@ class Component extends DCLogic {
       tBg: '#1570EF', tLine: '#1570EF', tColor: '#1849A9', tBorder: '#EAECF0',
       vReview: inRev || (inList && topic === 'done'), revBack: inRev, vDetails: inDet, vSDet: inSD, vMeds: inList && topic === 'meds', vChanged: inList && topic === 'changed', vGeneric: inList && topic !== 'meds' && topic !== 'changed' && topic !== 'done' && topic !== 'sources' && !DATED, vSources: inList && topic === 'sources', vDated: inList && DATED, dGroups, dEmpty: dGroups.length === 0,
       tItems, tEmpty: tItems.length === 0, tHasNote: !!tNotes[topic] && (DATED ? dGroups.length > 0 : tItems.length > 0), tNote: tNotes[topic] || '',
-      sdTitle: sd ? sd.title : '', sdColor: sd ? sd.color : '#101828', sdHasTag: !!(sd && sd.tag), sdTag: sd ? sd.tag : '', sdTagStyle: sd ? sd.tagStyle : '', sdLines: sd ? sd.lines.map(([k, v]) => ({ k, v })) : [], sdIsStory: !!(sd && sd.story), sdStoryP: !!(sd && sd.story) && (P || !!window.HTT_RECORD), sdStoryC: !!(sd && sd.story) && !P && !window.HTT_RECORD, sdPLines: sd && sd.story ? sd.story.lines : [], sdHead: sd && sd.story ? sd.story.head : '', sdRows: sd && sd.story ? sd.story.rows : [], sdChecks: sd && sd.story ? sd.story.checks : [], sdHasChecks: !!(sd && sd.story && sd.story.checks.length), sdHasGo: !!(sd && sd.go), sdGo: sd && sd.go ? sd.go : null, sdGoLabel: sd ? sd.goLabel : '',
+      sdTitle: sd ? sd.title : '', sdColor: sd ? sd.color : '#101828', sdHasTag: !!(sd && sd.tag), sdTag: sd ? sd.tag : '', sdTagStyle: sd ? sd.tagStyle : '', sdLines: sd ? sd.lines.map(([k, v]) => ({ k, v })) : [], sdIsStory: !!(sd && sd.story), sdStoryP: !!(sd && sd.story) && (P || !!window.HTT_RECORD), sdStoryC: !!(sd && sd.story) && !P && !window.HTT_RECORD, sdPLines: sd && sd.story ? sd.story.lines : [], sdGuidedStory: !!(sd?.story?.sections), sdLegacyStory: !!(sd?.story && !sd.story.sections), sdStoryIntro: sd?.story?.intro || '', sdStorySections: sd?.story?.sections || [], sdHead: sd && sd.story ? sd.story.head : '', sdRows: sd && sd.story ? sd.story.rows : [], sdChecks: sd && sd.story ? sd.story.checks : [], sdHasChecks: !!(sd && sd.story && sd.story.checks.length), sdHasGo: !!(sd && sd.go), sdGo: sd && sd.go ? sd.go : null, sdGoLabel: sd ? sd.goLabel : '',
       storyNote: window.HTT_RECORD ? 'Summary of returned sandbox records. No causes, treatment use, or missing clinical details are inferred.' : T('Summary built from the record (prototype). In the real app, AI would write this. It describes the record only; check it against the timeline.', 'Summary built from your records (prototype). In the real app, AI would write this. It doesn’t give medical advice; check it against your timeline.'),
       ...(() => { const cfg = ADDCFG[topic], af = st.addForm || { vals: {} }, open0 = !!(cfg && af.open && af.topic === topic), vals = af.vals || {}, kind = af.kind || (cfg && cfg.toggle ? cfg.toggle.opts[0] : '');
         const who = P ? pname + ' (patient)' : byLabel;
