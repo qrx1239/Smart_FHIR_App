@@ -258,7 +258,7 @@
         for (const c of linked.slice(1)) c.meds.push({name: med.name, ref: true, rel: 'doc', relWhy: med.conditionReasons.get(c.key)});
       } else {
         other.meds.push(med);
-        if(med.routineActive) for(const c of conditions) {
+        if(med.routineActive && !med.hasStatedReason) for(const c of conditions) {
           if(!c.displayPolicy.main) continue;
           const sources=medLinks.matches(med.suggestionConcepts,c.sourceRecords.map(x=>x.resource));
           if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'This recorded medicine is commonly used for this condition. Its prescription does not explicitly state this indication; review the association with your care team.',matchSources:sources});
