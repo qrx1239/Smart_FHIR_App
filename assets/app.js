@@ -1937,7 +1937,25 @@ class Component extends DCLogic {
         const goTopic = (t) => () => { this.setState({ sTopic: t, sDet: null, rTab: 'meds', revOpen: false, mTab: 'meds' }); if (narrowNow()) showTop('rcol-top'); };
         const Y = 'background:#FFFAEB;color:#B54708;border-color:#DC6803';
         const items = [nAns ? { act: 'Answer', label: nAns + (nAns === 1 ? ' question to answer' : ' questions to answer'), style: Y, go: () => { this.setState({ revOpen: true, rTab: 'meds', sDet: null, mTab: 'meds', revFilter: 'need' }); if (narrowNow()) showTop('rcol-top'); } } : null,
-          nConf ? { act: 'Review', label: nConf + (nConf === 1 ? ' medicine to confirm' : ' medicines to confirm'), style: Y, go: goTopic('meds') } : null,
+          nConf ? { act: 'Review', label: nConf + (nConf === 1 ? ' medicine to confirm' : ' medicines to confirm'), style: Y, go: () => {
+            const first=curNames.find(n=>!CONF[n] || CONF[n].status==='unsure' || (CONF[n].status==='yes' && !hasCompleteDose(n)));
+            this.setState({sTopic:'meds',sDet:null,rTab:'meds',revOpen:false,mTab:'meds',medQ:'',medAll:true,confPop:null,editPop:null},()=>{
+              const panel=document.getElementById('sidecard');
+              if(!panel)return;
+              panel.classList.remove('htt-review-highlight');
+              void panel.offsetWidth;
+              panel.classList.add('htt-review-highlight');
+              const note=panel.querySelector('.htt-med-review-note');
+              if(note){note.classList.add('htt-review-note-active');note.textContent='Select a medicine below to confirm how you take it.';}
+              const target=[...panel.querySelectorAll('[data-medication-name]')].find(b=>b.getAttribute('data-medication-name')===first);
+              const reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              const behavior=reduced?'auto':'smooth';
+              if(target){target.focus({preventScroll:true});target.scrollIntoView({behavior,block:'nearest'});}
+              else panel.scrollIntoView({behavior,block:'nearest'});
+              clearTimeout(this._reviewHighlightTimer);
+              this._reviewHighlightTimer=setTimeout(()=>panel.classList.remove('htt-review-highlight'),2200);
+            });
+          } } : null,
           nExp ? { act: 'Sign in', label: nExp + (nExp === 1 ? ' record source to reconnect' : ' record sources to reconnect'), style: Y, go: goTopic('sources') } : null].filter(Boolean);
         if (!P) { const nRev = counts.open, nPt = Object.keys(DXA).length + Object.values(CONF).filter((c) => c && !/\((verified at med rec|checked with patient)\)/.test(c.by || '')).length + (reports || []).length, cItems = [nRev ? { act: 'Review', label: nRev + (nRev === 1 ? ' item needs review' : ' items need review'), go: () => { this.setState({ revOpen: true, rTab: 'meds', sDet: null, mTab: 'meds', revFilter: 'open' }); if (narrowNow()) showTop('rcol-top'); } } : null,
             nPt ? { act: 'See changes', label: nPt + (nPt === 1 ? ' patient-reported update' : ' patient-reported updates'), go: goTopic('changed') } : null,
