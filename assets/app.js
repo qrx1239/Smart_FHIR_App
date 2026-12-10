@@ -841,17 +841,24 @@ class Component extends DCLogic {
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
     // Display only: retain original medication identity and source orders.
     const medicineParts = name => {
-      const strength = name.match(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|µg|ug|g|units?|iu|meq|mmol|%)\b(?:\s*\/\s*(?:\d+(?:\.\d+)?\s*)?(?:mg|mcg|g|ml|l|units?))?/i);
-      if (!strength || strength.index < 1) return {name, strength:''};
-      const prefix=name.slice(0,strength.index).trim();
-      const tail=name.slice(strength.index);
-      // Do not shorten combination products or ambiguous names with additional ingredients.
-      if (!prefix || /\b(?:and|with)\s*$/i.test(prefix) || /\b(?:and|with)\b/i.test(tail) || /\/\s*[A-Za-z]+(?![A-Za-z])/i.test(prefix) || /\d/.test(prefix)) return {name,strength:''};
-      const rest=tail.slice(strength[0].length).trim();
-      if (rest && !/^(?:(?:oral|extended|delayed|release|immediate|film|coated|chewable|disintegrating|sublingual|buccal|topical|inhalation|nasal|ophthalmic|otic|rectal|vaginal|injectable|injection|solution|suspension|tablet|capsule|cream|ointment|patch|spray|powder|gel|pill|liquid|for|enteric|24|12|hour|hr|er|xr|sr|dr|[ -])+s?)(?:\s*\[[^\]]+\])?$/i.test(rest)) return {name,strength:''};
-      return {name:prefix.charAt(0).toUpperCase()+prefix.slice(1),strength:strength[0]};
+      const clean = name.replace(/^\s*\d+(?:[.,]\d+)?\s*(?:hr|hours?|days?|weeks?)\b\s*/i,'').trim();
+      const strength = clean.match(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|µg|ug|g|units?|iu|meq|mmol)\b|\b\d+(?:\.\d+)?\s*%/i);
+      if (!strength || strength.index < 1) return {name, strength:'', formulation:''};
+      const prefix=clean.slice(0,strength.index).trim();
+      const tail=clean.slice(strength.index);
+      // Keep ambiguous or multi-ingredient product names intact rather than dropping ingredients.
+      if (!prefix || /\b(?:and|with)\s*$/i.test(prefix) || /\b(?:and|with)\b/i.test(tail) || /\d/.test(prefix)) return {name,strength:'',formulation:''};
+      const dose=tail.match(/^\d+(?:\.\d+)?\s*(?:mg|mcg|µg|ug|g|units?|iu|meq|mmol|%)(?:\s*\/\s*(?:\d+(?:\.\d+)?\s*)?(?:actuations?|actuat|act|doses?|mg|mcg|g|ml|l|units?))?/i);
+      if(!dose) return {name,strength:'',formulation:''};
+      const rest=tail.slice(dose[0].length).trim();
+      const formulation=rest.replace(/\[[^\]]+\]/g,'').trim();
+      const allowed=/^(?:(?:oral|extended|delayed|release|immediate|film|coated|chewable|disintegrating|sublingual|buccal|mucosal|topical|inhalation|nasal|ophthalmic|otic|rectal|vaginal|injectable|injection|solution|suspension|tablets?|capsules?|cream|ointment|patch|spray|powder|gel|pill|liquid|for|enteric|24|12|hour|hr|er|xr|sr|dr|[ -])+)?$/i;
+      if(!allowed.test(formulation)) return {name,strength:'',formulation:''};
+      const release=/\b(?:extended release|delayed release|immediate release|ER|XR|SR|DR)\b/i.exec(formulation);
+      const short=prefix.charAt(0).toUpperCase()+prefix.slice(1)+(release ? ' '+({'extended release':'ER','delayed release':'DR','immediate release':'IR'}[release[0].toLowerCase()] || release[0].toUpperCase()) : '');
+      return {name:short,strength:dose[0],formulation:rest};
     };
-    const medRow = (name, ctx, rel, extraSub, view) => {
+        const medRow = (name, ctx, rel, extraSub, view) => {
       const M = MEDS[name]; if (!M) return null;
       const displayMed = medicineParts(name);
       const PE = (st.pedit[pid] || {})[name];
@@ -864,7 +871,7 @@ class Component extends DCLogic {
       const AV = view && view.added;
       const segs = SEGS.map((s) => {
         const [id, a, b, label, kind, d] = s;
-        const displaySig = window.HTT_RECORD && displayMed.strength && kind !== 'gap' ? 'Strength: ' + displayMed.strength + (label ? ' · ' + label : ' · Directions not supplied') : label;
+        const displaySig = window.HTT_RECORD && displayMed.strength && kind !== 'gap' ? 'Strength: ' + displayMed.strength + (displayMed.formulation ? ' ' + displayMed.formulation : '') + (label ? ' · ' + label : ' · Directions not supplied') : label;
         const sm = MI(a[0], a[1]), em = b ? MI(b[0], b[1]) : NOWM + 1;
         if (em < rFrom || sm > rTo + 1) return null;
         const left = Math.max(0, pos(sm)), right = Math.min(100, pos(em));
