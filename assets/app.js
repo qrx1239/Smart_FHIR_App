@@ -487,7 +487,7 @@ class Component extends DCLogic {
     const BLANK = this.blank();
     const narrowNow = () => { try { return window.matchMedia('(max-width: 900px)').matches; } catch (e) { return false; } };
     const showTop = (elId) => narrowNow() && setTimeout(() => { try { const el = document.getElementById(elId); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ } }, 120);
-    const pick = (id, hid) => () => { if (narrowNow() && this.state.picked !== id) { this.setState({ mTab: 'meds' }); showTop('rcol-top'); } this.setState({ picked: this.state.picked === id ? null : id, hover: hid || id, respSent: null, resp: { choice: '', comment: '' }, rTab: this.state.picked === id ? this.state.rTab : 'details' }); };
+    const pick = (id, hid) => () => { if (narrowNow() && this.state.picked !== id) { this.setState({ mTab: 'meds' }); showTop('rcol-top'); } this.setState({ picked: this.state.picked === id ? null : id, selectedGrouping: null, hover: hid || id, respSent: null, resp: { choice: '', comment: '' }, rTab: this.state.picked === id ? this.state.rTab : 'details' }); };
     const hover = (id, left, tip, aria) => ({ hovered: hv === id, tip, aria: aria || tip.replace(/\n/g, ', '),
       shift: left < 14 ? '0%' : left > 86 ? '-100%' : '-50%', enter: () => this.setState({ hover: id }), leave: () => this.setState({ hover: null }) });
     const putDet = (id, d, ref) => { det[id] = Object.assign({ ref }, d); if (ref && !refFirst[ref]) refFirst[ref] = id; };
@@ -743,7 +743,7 @@ class Component extends DCLogic {
       putDet(id, { t: T('Why this is shown under ', 'Why this is shown under ') + condName(ctx), c: '#3538CD',
         l: [['Grouping', RELP[type]], ['Why it is shown', why]].concat(also.length ? [['Also shown under', also.join(', ')]] : []),
         n: T('Grouping changes the display only. It doesn’t confirm a diagnosis, reconcile a med, or close a review. The app never assigns a med to a condition from its drug class alone.', 'This only changes how things are organized on this page. It doesn’t change your medical record.') });
-      return { hasRel: true, relType:type, relText: P ? RELP[type] : REL[type][0], relStyle: REL[type][1], relAria: 'Why this is under ' + condName(ctx) + ': ' + REL[type][0].slice(2), relPick: pick(id),
+      return { hasRel: true, relDetailId:id, relReason:why, relType:type, relText: P ? RELP[type] : REL[type][0], relStyle: REL[type][1], relAria: 'Why this is under ' + condName(ctx) + ': ' + REL[type][0].slice(2), relPick: pick(id),
         hasAlso: also.length > 0, also: T('Also in: ', 'Also under: ') + also.join(', ') };
     };
     const PLAB = { egfr: 'Kidney function (eGFR)', a1c: 'Blood sugar (A1c)', bnp: 'Heart strain (BNP)', lvef: 'Heart pumping (Echo LVEF)', ldl: 'Cholesterol (LDL)', k: 'Potassium', crp: 'Inflammation (CRP)', phq: 'Depression score (PHQ-9)', alt: 'Liver (ALT)', psa: 'PSA', testo: 'Testosterone', cap: 'Calcium', plt: 'Platelets', anc: 'Infection-fighting cells (ANC)', mspike: 'Myeloma protein (M-spike)', hgb: 'Hemoglobin', cr: 'Creatinine' };
@@ -1082,14 +1082,19 @@ class Component extends DCLogic {
       const medStart=rows.findIndex(r=>r.isSec);
       const orderedRows=medStart>=0 ? [rows[0],...rows.slice(medStart),{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1,medStart)] : [rows[0],{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1)];
       const displayRows=orderedRows.map(r=>{
-        // Replace visible suggested-association badges with one inline control.
-        // Keep documented/other relationship badges and 'also under' details in customization.
-        const showGroupingInfo=!!(r.isMedSuggestion || r.isSuggestedTest || (custOn && r.hasRel && r.relType==='sug'));
-        const hasRel=custOn ? !!r.hasRel : !!r.isSuggestedTest;
-        return Object.assign({},r,{hasRel,showGroupingInfo,
-          groupingInfoAria:'Suggested association: '+r.label+' under '+s.name+'. View explanation.',
-          showRelBadge:hasRel && !showGroupingInfo,
-          showRelDetails:hasRel && (!showGroupingInfo || (custOn && !!r.hasAlso))});
+        // Preserve condition-specific grouping information in existing hover and detail actions.
+        if (!r.relType) return r;
+        const grouping = RELP[r.relType] || r.relType;
+        const suffix = '\n' + grouping + (r.relReason ? ': ' + r.relReason : '');
+        const contextualPick = action => typeof action !== 'function' ? action : () => {
+          action();
+          const selected = this.state.picked;
+          if (selected && det[selected]) this.setState({selectedGrouping:{id:selected,condition:s.name,label:grouping,reason:r.relReason || ''}});
+        };
+        const annotate = items => (items || []).map(item=>Object.assign({},item,{tip:(item.tip || '')+suffix,aria:(item.aria || item.tip || '')+suffix.replace(/\n/g,', '),pick:contextualPick(item.pick)}));
+        return Object.assign({},r,{showGroupingInfo:false,showRelBadge:false,showRelDetails:false,
+          fullLabel:(r.fullLabel || r.label || '')+suffix, labNamePick:contextualPick(r.labNamePick),
+          segs:annotate(r.segs), dots:annotate(r.dots), ticks:annotate(r.ticks)});
       });
       return {
         isCond: true, isBuildCard: false, name: s.name, code: '',
@@ -1249,7 +1254,9 @@ class Component extends DCLogic {
     const kindLbl = { 'Missing medicine': ['Medicine name', 'e.g. Turmeric, ibuprofen'], 'Samples': ['Medicine name', 'e.g. Ozempic samples'], 'Outside care': ['Where and what care', 'e.g. Foot doctor, Dr. Lin, for nerve pain'], 'Symptom': ['What you noticed', 'e.g. Dizzy when standing'], 'Why I stopped': ['Why did you stop?', 'e.g. Made me dizzy / too expensive'] };
 
     // details
-    const d = det[st.picked] || { t: 'Nothing selected', c: '#475467', l: [], n: T('Click, tap, or press Enter on any dot, bar, or tick to see its details here. Click a hospital or ER visit to focus on the period around it.', 'Tap any dot or bar to see what it means. You can tell your care team if something looks wrong or is missing.') };
+    const selectedDetail = det[st.picked] || { t: 'Nothing selected', c: '#475467', l: [], n: T('Click, tap, or press Enter on any dot, bar, or tick to see its details here. Click a hospital or ER visit to focus on the period around it.', 'Tap any dot or bar to see what it means. You can tell your care team if something looks wrong or is missing.') };
+    const groupingDetail = st.selectedGrouping;
+    const d = groupingDetail && groupingDetail.id === st.picked ? Object.assign({},selectedDetail,{l:(selectedDetail.l || []).concat([['Condition grouping',groupingDetail.condition+' — '+groupingDetail.label],['Why it is shown',groupingDetail.reason]])}) : selectedDetail;
     const dRef = d.ref || '';
     const dRev = dRef && dRef.indexOf('rel:') !== 0 ? revFor(dRef) : null;
     const SCOPE = { 'Corrected in this app only': 'This correction shows only in this app. The original medical record has not changed.', 'Correction sent to the original record': 'A correction request was sent to the source system. The original record changes only if that office updates it.' };
