@@ -122,8 +122,11 @@
     const other = {key: 'ua', name: 'Other recorded information', code: '', summary: 'No condition link supplied by the source', plain: 'These records are not linked to a particular health condition.',
       flags: [], who: '', status: {v: 'none'}, onset: '', docLabs: [], unassigned: true, dx: [], img: [], meds: [], stable: []};
     const explicitConditions = refs => (refs || []).map(r => condIndex.get(refId(r.reference))).filter(Boolean);
-    const medications = new Map();
+    const medications = new Map(), orderIndex = new Map();
     const medicationResources = input.Medication || [];
+    const medicationConcept = r => r.medicationCodeableConcept || (r.contained || []).find(x => '#' + x.id === r.medicationReference?.reference)?.code || medicationResources.find(x => x.id === refId(r.medicationReference?.reference))?.code;
+    const notesOf = r => (r.note || []).map(n=>n.text).filter(Boolean).join('; ');
+    const reasonOf = r => label(r.statusReason, '') || label(r.statusReasonCodeableConcept, '');
     for (const r of lists.MedicationRequest || []) {
       if (r.status === 'entered-in-error' || r.doNotPerform || !['order', 'original-order', 'reflex-order', 'filler-order', 'instance-order'].includes(r.intent || 'order')) continue;
       const contained = (r.contained || []).find(x => '#' + x.id === r.medicationReference?.reference);
@@ -134,7 +137,10 @@
       const context = medDisplay.classify(r, r.medicationCodeableConcept || contained?.code || referenced?.code, lists.Encounter || [], now);
       const details = {t: name + ' · medication order', c: '#067647',
         l: [['Source', 'MedicationRequest/' + (r.id || 'unknown')], ['Order status', r.status || 'unknown'], ['Order date', r.authoredOn || 'Not supplied'], ['Directions', instructions]].concat(context.reason ? [['Display context',context.reason]] : []),
+        sourceType:'MedicationRequest', sourceOrderId:r.id, orderStatus:r.status, orderDate:r.authoredOn || '', orderNote:notesOf(r), statusReason:reasonOf(r),
         n: 'An order date does not establish when the medicine was taken, dispensed, started, or stopped. Current use has not been confirmed.'};
+      if(reasonOf(r)) details.l.push(['Status reason',reasonOf(r)]);
+      if(notesOf(r)) details.l.push(['Treatment note from record',notesOf(r)]);
       const segment = at ? ['order-' + (r.id || medications.size), at, at, instructions, 'on', details] : null;
       const active = r.status === 'active';
       let med = medications.get(name);
@@ -147,6 +153,7 @@
       med.historyOnly &&= !context.routine;
       med.routineActive ||= active && context.currentEligible;
       med.sourceOrders.push({resource:r,context});
+      if(r.id) orderIndex.set(r.id,{med,resource:r,concept:medicationConcept(r)});
       if (active && context.currentEligible) {
         med.sub = instructions + ' · active order';
         med.recordText = instructions + ' · active order · use unconfirmed';
@@ -163,10 +170,87 @@
       if(active && context.currentEligible) med.suggestionConcepts.push(r.medicationCodeableConcept || contained?.code || referenced?.code);
       presc[name] = r.requester?.display || presc[name] || 'Prescriber not supplied';
     }
+    // Dispense periods use actual handover dates and known days' supply, not expected prescription duration.
+    const DAY=86400000;
+    const dayMs=s=>{
+      if(typeof s!=='string' || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(s)) return null;
+      const x=s.slice(0,10), t=Date.parse(x+'T00:00:00Z');
+      return Number.isFinite(t) && new Date(t).toISOString().slice(0,10)===x ? t : null;
+    };
+    const iso=t=>new Date(t).toISOString().slice(0,10);
+    const dayParts=t=>{const d=new Date(t);return [d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()]};
+    const preciseMonth=t=>{const [y,m,d]=dayParts(t);return y*12+m-1+(d-1)/new Date(Date.UTC(y,m,0)).getUTCDate()};
+    const supplyDays=q=>{
+      if(!Number.isSafeInteger(q?.value)||q.value<=0||q.value>3650||q.comparator) return null;
+      if(q.system==='http://unitsofmeasure.org' && q.code && q.code!=='d') return null;
+      return /^(d|day|days)$/i.test(q.code || q.unit || '') ? q.value : null;
+    };
+    const normalName=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+    for(const r of lists.MedicationDispense || []) {
+      if(r.status!=='completed') continue;
+      const rawConcept=medicationConcept(r), rawName=label(rawConcept,r.medicationReference?.display || '');
+      const linked=(r.authorizingPrescription || []).map(x=>orderIndex.get(refId(x.reference))).filter(Boolean);
+      const matches=linked.filter(x=>!rawName || normalName(rawName)===normalName(x.med.name) || medLinks.sameCode(rawConcept,x.concept));
+      const linkedMed=matches.length && matches.every(x=>x.med===matches[0].med) ? matches[0].med : null;
+      const order=matches.length===1 ? matches[0].resource : null;
+      const name=linkedMed?.name || rawName;
+      if(!name) {warnings.push('MedicationDispense/'+(r.id||'unknown')+': medication identity not available.');continue;}
+      let med=linkedMed || medications.get(name);
+      const ownSig=(r.dosageInstruction || []).map(dosageText).filter(Boolean).join('; ');
+      const orderSig=(order?.dosageInstruction || []).map(dosageText).filter(Boolean).join('; ');
+      const sig=ownSig || orderSig || 'Directions not supplied';
+      if(!med){
+        med={name,active:false,routineActive:false,historyOnly:false,sourceOrders:[],sub:sig,recordText:sig+' · dispensing record only',why:'Indication not supplied',rel:'unk',relWhy:'No condition link supplied.',segs:[],marks:[],conditionKeys:new Set(),conditionReasons:new Map(),hasStatedReason:false,suggestionConcepts:[]};
+        medications.set(name,med);
+      }
+      const t=dayMs(r.whenHandedOver), days=supplyDays(r.daysSupply);
+      const id='MedicationDispense/'+(r.id||'unknown');
+      med.sourceDispenses ||= [];
+      med.sourceDispenses.push({resource:r,orderId:order?.id||'',directions:sig,handedOver:r.whenHandedOver||'',days});
+      if(t===null){unavailable('MedicationDispense',r);continue;}
+      remember(r.whenHandedOver);
+      med.fillPeriods ||= [];
+      med.fillPeriods.push({id,t,end:days===null?t:t+days*DAY,days,sig,order,resource:r});
+    }
     for (const med of medications.values()) {
+      const groups=new Map();
+      for(const f of med.fillPeriods || []){
+        // Do not assume that identical directions from different prescription orders establish the same regimen.
+        const key=JSON.stringify([f.order?.id || '',f.sig,f.days!==null]);
+        const g=groups.get(key)||[];g.push(f);groups.set(key,g);
+      }
+      med.supplySegments=[];
+      for(const fills of groups.values()){
+        fills.sort((a,b)=>a.t-b.t||a.end-b.end);
+        const periods=[];
+        for(const f of fills){
+          const prev=periods[periods.length-1];
+          if(f.days!==null && prev && prev.hasSupply && f.t<=prev.end){
+            prev.end=Math.max(prev.end,f.end);prev.fills.push(f);
+          }else periods.push({start:f.t,end:f.end,hasSupply:f.days!==null,fills:[f]});
+        }
+        for(const p of periods){
+          const first=p.fills[0], o=first.order, orderStatus=o?.status || '', note=o?notesOf(o):'', statusReason=o?reasonOf(o):'';
+          const id='supply-'+first.id.replace('/','-');
+          const details={t:med.name+(p.hasSupply?' · estimated medication supply':' · recorded fill'),c:'#067647',sourceType:'MedicationDispense',sourceOrderId:o?.id||'',orderStatus,orderDate:o?.authoredOn||'',orderNote:note,statusReason,startMonth:preciseMonth(p.start),endMonth:preciseMonth(p.end),fillStart:iso(p.start),fillEnd:p.hasSupply?iso(p.end):'',hasSupply:p.hasSupply,
+            l:[['Source','MedicationDispense'],['Directions',first.sig],['First fill',iso(p.start)],['Estimated supply end (exclusive)',p.hasSupply?iso(p.end):'Not supplied'],['Recorded fills',String(p.fills.length)]],
+            n:'Supply is estimated from recorded handover dates and days of supply. Overlapping or touching fills of the same order and directions are combined without carrying surplus forward. Dispensing is not proof of taking the medication.'};
+          if(o) details.l.push(['Authorizing prescription','MedicationRequest/'+o.id],['Order status',orderStatus||'Not supplied'],['Order date',o.authoredOn||'Not supplied']);
+          if(statusReason) details.l.push(['Status reason',statusReason]);
+          if(note) details.l.push(['Treatment note from record',note]);
+          for(const f of p.fills) details.l.push(['Fill '+iso(f.t),f.id+' · '+(f.days===null?'Days supply not supplied':f.days+' days')+ (f.resource.quantity?.value!=null?' · Quantity '+f.resource.quantity.value+' '+(f.resource.quantity.unit||''):'')+(notesOf(f.resource)?' · '+notesOf(f.resource):'')]);
+          med.supplySegments.push([id,dayParts(p.start),dayParts(p.end),first.sig,'dispense',details]);
+        }
+      }
+      med.supplySegments.sort((a,b)=>a[5].startMonth-b[5].startMonth);
+      delete med.fillPeriods;
+      // Preserve medication orders for reconciliation; use dispensing-only history when there is no order.
+      if(!med.segs.length && med.supplySegments.length) med.segs=med.supplySegments.slice();
       med.segs.sort((a, b) => month(a[1]) - month(b[1]));
+      const currentOrders=med.sourceOrders.filter(x=>x.resource.status==='active' && x.context.currentEligible).sort((a,b)=>String(a.resource.authoredOn||'').localeCompare(String(b.resource.authoredOn||'')));
+      if(currentOrders.length){const latest=currentOrders[currentOrders.length-1].resource;const sig=(latest.dosageInstruction||[]).map(dosageText).filter(Boolean).join('; ')||'Directions not supplied';med.currentDirections=sig;med.sub=sig+' · active order';med.recordText=sig+' · active order · use unconfirmed';}
       if (med.active) med.recordText = med.recordText.replace(/ · [^·]+ order ·/, ' · active order ·');
-      if(med.historyOnly) med.sub = med.sourceOrders[0].context.reason + ' · source status: ' + [...new Set(med.sourceOrders.map(x=>x.resource.status || 'unknown'))].join(', ');
+      if(med.historyOnly && med.sourceOrders.length) med.sub = med.sourceOrders[0].context.reason + ' · source status: ' + [...new Set(med.sourceOrders.map(x=>x.resource.status || 'unknown'))].join(', ');
       const linked = conditions.filter(c => med.conditionKeys.has(c.key));
       if (linked.length) {
         med.rel = 'doc'; med.relWhy = med.conditionReasons.get(linked[0].key);
@@ -174,11 +258,17 @@
         for (const c of linked.slice(1)) c.meds.push({name: med.name, ref: true, rel: 'doc', relWhy: med.conditionReasons.get(c.key)});
       } else {
         other.meds.push(med);
-        if(med.routineActive && !med.hasStatedReason) for(const c of conditions) {
+        if(med.routineActive) for(const c of conditions) {
           if(!c.displayPolicy.main) continue;
           const sources=medLinks.matches(med.suggestionConcepts,c.sourceRecords.map(x=>x.resource));
           if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'This recorded medicine is commonly used for this condition. Its prescription does not explicitly state this indication; review the association with your care team.',matchSources:sources});
         }
+      }
+      // Explicit source links always take precedence; show only verified, coded display suggestions for other conditions.
+      if(linked.length && med.routineActive) for(const c of conditions){
+        if(med.conditionKeys.has(c.key)||!c.displayPolicy.main) continue;
+        const sources=medLinks.matches(med.suggestionConcepts,c.sourceRecords.map(x=>x.resource));
+        if(sources.length) c.meds.push({name:med.name,ref:true,rel:'sug',relWhy:'This medicine may also be relevant to this condition. The source prescription does not explicitly link them; review with your care team.',matchSources:sources});
       }
       delete med.conditionKeys;delete med.conditionReasons;delete med.hasStatedReason;delete med.suggestionConcepts;
     }
