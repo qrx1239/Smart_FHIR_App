@@ -2,7 +2,7 @@
   'use strict';
   const node = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
-  const types = ['Condition', 'MedicationRequest', 'AllergyIntolerance', 'Observation', 'Encounter', 'Immunization', 'Procedure', 'DiagnosticReport'];
+  const types = ['Condition', 'MedicationRequest', 'MedicationDispense', 'AllergyIntolerance', 'Observation', 'Encounter', 'Immunization', 'Procedure', 'DiagnosticReport'];
   const status = text => { node('session-status').hidden = false; node('session-status').textContent = text; };
   window.HTT_SIGN_OUT = function () {
     // This clears the local sandbox app session. It does not log out the remote EHR.
@@ -39,20 +39,23 @@
       status('Loading your sandbox records…');
       const patient = await client.patient.read();
       if (!patient?.id || patient.id !== client.patient.id) throw new Error('The patient record did not match the selected patient. Please sign in again.');
-      const records = {}, messages = [];
+      const records = {}, messages = [], medicationIncludes = new Map();
       const results = await Promise.allSettled(types.map(async type => {
         const query = new URLSearchParams({patient: client.patient.id, _count: '100'});
-        if (type === 'MedicationRequest') query.set('_include', 'MedicationRequest:medication');
-        const result = await client.request(type + '?' + query, {flat: true, pageLimit: 0});
+        if (type === 'MedicationRequest' || type === 'MedicationDispense') query.set('_include', type+':medication');
+        let result;
+        try { result=await client.request(type+'?'+query,{flat:true,pageLimit:0}); }
+        catch(error){if(!query.has('_include'))throw error;query.delete('_include');result=await client.request(type+'?'+query,{flat:true,pageLimit:0});}
         if (!Array.isArray(result)) throw new Error('Unexpected search response');
         records[type] = result.filter(r => r.resourceType === type && HTT_FHIR.belongs(r, patient.id));
-        if (type === 'MedicationRequest') records.Medication = result.filter(r => r.resourceType === 'Medication');
+        if (type === 'MedicationRequest' || type === 'MedicationDispense') for(const m of result.filter(r=>r.resourceType==='Medication'&&r.id)) medicationIncludes.set(m.id,m);
         return records[type].length;
       }));
       results.forEach((r, i) => {
         if (r.status === 'fulfilled') messages.push(types[i] + ': ' + r.value + ' records returned.');
         else { records[types[i]] = []; messages.push(types[i] + ': unavailable or access not granted.'); }
       });
+      records.Medication=[...medicationIncludes.values()];
       window.HTT_RECORD = HTT_FHIR.mapRecord(patient, records, client.state?.serverUrl || 'sandbox');
       HTT_RECORD.unavailable = types.filter((type, i) => results[i].status === 'rejected');
       if (HTT_RECORD.unavailable.length) node('load-details').open = true;
