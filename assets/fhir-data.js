@@ -109,24 +109,50 @@
       const dx = records.filter(x => date(x.recordedDate)).map((x,i) => [date(x.recordedDate), code(x.code),
         'Source: Condition/' + x.id + ' · Recorded: ' + x.recordedDate + ' · Clinical status: ' + (status(x.clinicalStatus) || 'not supplied') + ' · Verification: ' + (status(x.verificationStatus) || 'not supplied'),
         (x.category || []).some(c => c.coding?.some(y => y.code === 'problem-list-item')) ? 'prob' : 'enc', i === 0]);
-      // Keep clinical milestones separate from documentation dates; never infer a date from status alone.
-      const historyByMonth = new Map();
-      const milestone = (kind, value, source, field) => {
+      // Plot meaningful, explicitly documented milestones, not every duplicate diagnosis.
+      // Neither test trends nor medication dates are used to infer a change in diagnosis.
+      const historyByMonth = new Map(), noteSeen = new Set();
+      const milestone = (kind, value, source, field, detail = '', evidence = []) => {
         const at = remember(value);
         if (!at) return;
         const key = kind + ':' + month(at);
         const item = historyByMonth.get(key) || {kind, at, entries: []};
-        item.entries.push({date:value, source:'Condition/' + (source.id || 'unknown'), field});
+        const entry={date:value,source:'Condition/' + (source.id || 'unknown'),field,detail,evidence};
+        if(!item.entries.some(x=>x.date===entry.date && x.detail===entry.detail)) item.entries.push(entry);
         historyByMonth.set(key,item);
       };
+      const onsetRecords=records.filter(x=>date(x.onsetDateTime || x.onsetPeriod?.start)).sort((a,b)=>(a.onsetDateTime||a.onsetPeriod.start).localeCompare(b.onsetDateTime||b.onsetPeriod.start));
+      if(onsetRecords.length){
+        const x=onsetRecords[0];
+        milestone('onset',x.onsetDateTime||x.onsetPeriod.start,x,x.onsetDateTime?'onsetDateTime':'onsetPeriod.start',label(x.code,''));
+      }
+      const datedRecords=records.filter(x=>date(x.recordedDate));
+      const stageOf=x=>[...new Set((x.stage||[]).map(y=>label(y.summary,'')).filter(Boolean))].sort().join('; ');
+      if(datedRecords.length){
+        const x=datedRecords[0];
+        milestone('firstRecorded',x.recordedDate,x,'recordedDate',stageOf(x)||label(x.code,''));
+      }
+      let priorStage='', priorSeverity='', priorClinical='', priorVerification='';
       for (const x of records) {
-        milestone('onset', x.onsetDateTime || x.onsetPeriod?.start, x, x.onsetDateTime ? 'onsetDateTime' : 'onsetPeriod.start');
-        milestone('recorded', x.recordedDate, x, 'recordedDate');
+        const at=x.recordedDate, stage=stageOf(x), severity=label(x.severity,''), clinical=status(x.clinicalStatus), verification=status(x.verificationStatus);
+        // Only dated assessments participate in chronological comparisons.
+        if(date(at)){
+          if(stage && stage!==priorStage && (priorStage||x!==datedRecords[0])) milestone('stage',at,x,'stage.summary',priorStage?priorStage+' → '+stage:stage);
+          if(severity && severity!==priorSeverity && (priorSeverity||x!==datedRecords[0])) milestone('severity',at,x,'severity',priorSeverity?priorSeverity+' → '+severity:severity);
+          if(clinical && priorClinical && clinical!==priorClinical) milestone('status',at,x,'clinicalStatus',priorClinical+' → '+clinical);
+          if(verification && priorVerification && verification!==priorVerification) milestone('verification',at,x,'verificationStatus',priorVerification+' → '+verification);
+          if(stage)priorStage=stage;if(severity)priorSeverity=severity;if(clinical)priorClinical=clinical;if(verification)priorVerification=verification;
+          // Source-authored clinical assessments with explicit supporting references,
+          // not arbitrary routine note text or model-generated interpretations.
+          const evidence=[...new Set((x.evidence||[]).flatMap(e=>(e.detail||[]).map(d=>d.reference).filter(Boolean)))];
+          if(evidence.length)for(const n of (x.note||[])){
+            const detail=String(n.text||'').trim();
+            if(detail && !noteSeen.has(detail)){noteSeen.add(detail);milestone('assessment',at,x,'note / evidence.detail',detail,evidence);}
+          }
+        }
         milestone('ended', x.abatementDateTime || x.abatementPeriod?.start, x, x.abatementDateTime ? 'abatementDateTime' : 'abatementPeriod.start');
       }
       const history = [...historyByMonth.values()].sort((a,b)=>month(a.at)-month(b.at));
-      const firstRecorded = history.find(x=>x.kind==='recorded');
-      if(firstRecorded) firstRecorded.kind='firstRecorded';
       const sourceName = label(r.code, 'Unnamed condition');
       Object.assign(group, {name: conditionPolicy.patientLabel(r, sourceName), sourceName, code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
         displayPolicy: conditionPolicy.aggregate(records), chronicDiagnosis: conditionPolicy.chronicDiagnosis(records), shareDiagnosis: conditionPolicy.shareableDiagnosis(records), sourceRecords,
