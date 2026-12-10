@@ -39,6 +39,10 @@
     '109838007','126906006','254632001','254637007','314994000','363406005','424132000','67811000119102'
   ]));
   const CHRONIC_ICD = /^(?:E10|E11|E13|I10|I11|I12|I13|I25|I48|I50|I69|N18|J44|J45|E78|E03|F32|F33|F41|M05|M06|M1[5-9]|M81|G30|G40|G43\.7[0-9]*|C18|C19|C20|C34|C61|C78\.5)(?:\.[0-9A-Z]+)?$/i;
+  // Active malignant neoplasms and selected ongoing treatment complications.
+  // Do not include history-of-cancer Z codes or acute adverse events in this rule.
+  const ONCOLOGY_ICD = /^C(?:[0-8][0-9]|9[0-6])(?:\.[0-9A-Z]+)?$/i;
+  const ONGOING_TOXICITY_ICD = /^(?:G62\.0|D64\.81)$/i;
   const SYSTEM = 'http://snomed.info/sct';
   const ICD = 'http://hl7.org/fhir/sid/icd-10-cm';
   const system = s => (s || '').replace(/^https:/, 'http:').replace(/\/$/, '');
@@ -73,7 +77,7 @@
     const icd=codes.filter(c=>system(c.system)===ICD).map(c=>c.code.toUpperCase());
     const social=snomed.some(c=>CONTEXT_SNOMED.has(c)) || icd.some(c=>/^Z(5[5-9]|6[0-5])(?:\.|$)/.test(c));
     const resolved=has(r.clinicalStatus,'resolved') || has(r.clinicalStatus,'inactive') || has(r.clinicalStatus,'remission') || !!(r.abatementDateTime || r.abatementPeriod?.end);
-    const supported=snomed.some(c=>MAIN_SNOMED.has(c)) || icd.some(c=>/^(E10|E11|I10|I25|I48|I50|N18|J44|J45|E78|E03|F32|F33|F41|M05|M06|M1[5-9]|M81)(?:\.|$)/.test(c));
+    const supported=icd.some(c=>ONCOLOGY_ICD.test(c)||ONGOING_TOXICITY_ICD.test(c)) || snomed.some(c=>MAIN_SNOMED.has(c)) || icd.some(c=>/^(E10|E11|I10|I25|I48|I50|N18|J44|J45|E78|E03|F32|F33|F41|M05|M06|M1[5-9]|M81)(?:\.|$)/.test(c));
     if (social) return {group:'other',label:'Other recorded information',main:false};
     if (resolved) return {group:'history',label:'Past or inactive condition',main:false};
     if (supported) return {group:'main',label:'Main health condition',main:true};
@@ -85,7 +89,7 @@
       const codes=r.code?.coding || [];
       if(codes.some(c=>system(c.system)===SYSTEM && CONTEXT_SNOMED.has(c.code))) return false;
       return codes.some(c=>system(c.system)===SYSTEM && CHRONIC_SNOMED.has(c.code)) || codes.some(c=>
-        system(c.system)===ICD && CHRONIC_ICD.test(c.code || '') && !/^I25\.2$/i.test(c.code));
+        system(c.system)===ICD && (CHRONIC_ICD.test(c.code || '') || ONCOLOGY_ICD.test(c.code || '') || ONGOING_TOXICITY_ICD.test(c.code || '')) && !/^I25\.2$/i.test(c.code));
     });
   }
   function shareableDiagnosis(records) {
