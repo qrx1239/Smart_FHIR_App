@@ -213,11 +213,11 @@
       }
       if (segment) med.segs.push(segment); else unavailable('MedicationRequest', r);
       const linked = explicitConditions(r.reasonReference);
-      for (const c of linked) {med.conditionKeys.add(c.key);med.conditionReasons.set(c.key,'MedicationRequest.reasonReference links this order to the condition.');}
+      for (const c of linked) {med.conditionKeys.add(c.key);med.conditionReasons.set(c.key,'Your records link this medication order to the condition.');}
       for (const reason of r.reasonCode || []) {
         const exact = conditions.filter(c=>c.sourceRecords.some(x=>medLinks.sameCode(reason,x.resource.code)));
         // A broad reason code matching multiple distinct cards is ambiguous; do not choose one.
-        if(exact.length===1) {med.conditionKeys.add(exact[0].key);med.conditionReasons.set(exact[0].key,'MedicationRequest.reasonCode matches the condition code in the record.');}
+        if(exact.length===1) {med.conditionKeys.add(exact[0].key);med.conditionReasons.set(exact[0].key,'The recorded reason for this medication matches the condition.');}
       }
       med.hasStatedReason ||= !!(r.reasonReference?.length || r.reasonCode?.length);
       if(active && context.currentEligible) med.suggestionConcepts.push(r.medicationCodeableConcept || contained?.code || referenced?.code);
@@ -265,6 +265,51 @@
       med.fillPeriods ||= [];
       med.fillPeriods.push({id,t,end:days===null?t:t+days*DAY,days,sig,order,resource:r});
     }
+    // Actual completed administrations, grouped only when explicitly linked to the same order
+    // and identical recorded administration dose. Break the visual span at unusual gaps.
+    for(const r of lists.MedicationAdministration || []){
+      if(r.status!=='completed')continue;
+      const when=r.effectiveDateTime||r.effectivePeriod?.start, time=dayMs(when);
+      if(time===null){unavailable('MedicationAdministration',r);continue;}
+      const raw=medicationConcept(r), rawName=label(raw,r.medicationReference?.display||'');
+      const linked=orderIndex.get(refId(r.request?.reference));
+      const order=linked&&(!rawName||normalName(rawName)===normalName(linked.med.name)||medLinks.sameCode(raw,linked.concept))?linked:null;
+      const name=order?.med.name||rawName;
+      if(!name)continue;
+      let med=order?.med||medications.get(name);
+      const dose=r.dosage?.dose;
+      const sig=[Number.isFinite(dose?.value)?[dose.value,dose.unit||dose.code].filter(Boolean).join(' '):'',label(r.dosage?.route,''),r.dosage?.text].filter(Boolean).join(' · ')||'Administration dose not supplied';
+      if(!med){med={name,active:false,routineActive:false,historyOnly:true,sourceOrders:[],sub:'Administration history',recordText:'Recorded administration · no current order established',why:'Indication not supplied',rel:'unk',relWhy:'No condition link supplied.',segs:[],marks:[],conditionKeys:new Set(),conditionReasons:new Map(),hasStatedReason:false,suggestionConcepts:[]};medications.set(name,med);}
+      for(const c of explicitConditions(r.reasonReference)){med.conditionKeys.add(c.key);med.conditionReasons.set(c.key,'Your records link this administration to the condition.');}
+      remember(when);med.administrationEvents ||= [];
+      med.administrationEvents.push({r,time,sig,order:order?.resource||null});
+    }
+    for(const med of medications.values()){
+      const groups=new Map();
+      for(const e of med.administrationEvents||[]){
+        const key=JSON.stringify([e.order?.id||e.r.id,e.sig]);
+        const group=groups.get(key)||[];group.push(e);groups.set(key,group);
+      }
+      med.administrationSegments=[];
+      for(const events of groups.values()){
+        events.sort((a,b)=>a.time-b.time);
+        const courses=[];
+        for(const e of events){
+          const p=courses[courses.length-1], repeat=e.order?.dosageInstruction?.[0]?.timing?.repeat;
+          const interval=repeat?.periodUnit==='d'&&Number.isFinite(repeat.period)&&repeat.period>0?repeat.period:repeat?.periodUnit==='wk'&&Number.isFinite(repeat.period)&&repeat.period>0?repeat.period*7:null;
+          // Without a documented interval do not connect separate events into a course.
+          if(p&&interval&&e.time-p[p.length-1].time<=interval*DAY*1.5)p.push(e);else courses.push([e]);
+        }
+        for(const events of courses){
+          const first=events[0],last=events[events.length-1],o=first.order;
+          const details={t:med.name+' · '+(events.length>1?'Recorded administrations':'Recorded administration'),c:'#0F766E',sourceType:'MedicationAdministration',sourceOrderId:o?.id||'',orderStatus:o?.status||'',orderDate:o?.authoredOn||'',orderNote:o?notesOf(o):'',statusReason:o?reasonOf(o):'',startMonth:preciseMonth(first.time),endMonth:preciseMonth(last.time),adminStart:iso(first.time),adminEnd:iso(last.time),adminCount:events.length,
+            l:[['Recorded dose',first.sig],['First administration',iso(first.time)],['Last administration',iso(last.time)],['Completed administrations',String(events.length)],...events.map(e=>[iso(e.time),'MedicationAdministration/'+e.r.id+' · '+e.sig+(notesOf(e.r)?' · '+notesOf(e.r):'')])],
+            n:'The span connects recorded completed administrations of the same linked order and dose. It is not continuous exposure or proof of treatment between dates.'};
+          if(o&&notesOf(o))details.l.push(['Treatment note from record',notesOf(o)]);
+          med.administrationSegments.push(['admin-'+first.r.id,dayParts(first.time),dayParts(last.time),first.sig,'administration',details]);
+        }
+      }
+    }
     for (const med of medications.values()) {
       const groups=new Map();
       for(const f of med.fillPeriods || []){
@@ -300,6 +345,8 @@
       // Preserve medication orders for reconciliation; use dispensing-only history when there is no order.
       if(!med.segs.length && med.supplySegments.length) med.segs=med.supplySegments.slice();
       med.segs.sort((a, b) => month(a[1]) - month(b[1]));
+      const ordered=med.segs.filter(g=>g[5]?.sourceType==='MedicationRequest').sort((a,b)=>String(a[5].orderDate).localeCompare(String(b[5].orderDate)));
+      for(let i=1;i<ordered.length;i++){const prev=ordered[i-1],next=ordered[i];if(prev[5].orderDate&&next[5].orderDate>prev[5].orderDate&&prev[3]!==next[3]&&prev[3]!=='Directions not supplied'&&next[3]!=='Directions not supplied'){next[5].directionsChange=true;next[5].previousDirections=prev[3];next[5].l.push(['Previous recorded directions',prev[3]]);}}
       const currentOrders=med.sourceOrders.filter(x=>x.resource.status==='active' && x.context.currentEligible).sort((a,b)=>String(a.resource.authoredOn||'').localeCompare(String(b.resource.authoredOn||'')));
       if(currentOrders.length){const latest=currentOrders[currentOrders.length-1].resource;const sig=(latest.dosageInstruction||[]).map(dosageText).filter(Boolean).join('; ')||'Directions not supplied';med.currentDirections=sig;med.sub=sig+' · active order';med.recordText=sig+' · active order · use unconfirmed';}
       if (med.active) med.recordText = med.recordText.replace(/ · [^·]+ order ·/, ' · active order ·');

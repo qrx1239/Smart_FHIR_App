@@ -727,7 +727,7 @@ class Component extends DCLogic {
     const addedViewIn = (name) => Object.keys(st.extra[pid] || {}).filter((k) => (st.extra[pid][k] || []).indexOf('med:' + name) >= 0).map(condName);
     MEDORDER.forEach((n) => {
       const M = MEDS[n];
-      [...new Map(M.segs.concat(M.supplySegments || []).map(g=>[g[0],g])).values()].forEach((g) => { const d = g[5]; putDet(g[0], Object.assign({}, d, { l: (P && M.why ? [['What it’s for', M.why]] : []).concat(d.l).concat([['Prescribed by', presOf(n, g[0])]]).concat(g[4] === 'man' || g[4] === 'gap' || d.sourceType ? [] : [['Source', SRC[M.src || 'rx']]]).concat(M.links.length ? M.links.map((l) => [T('Grouped under ', 'Shown under ') + condName(l.key), T(REL[l.rel][0].slice(2) + ': ' + l.why, RELP[l.rel])]) : [['Grouped under', 'Not assigned to a condition']]).concat([[T('Patient confirmation', 'Confirmed by you?'), confText(n)]]).concat((st.pedit[pid] || {})[n] ? [[T('Patient update', 'Your update'), (st.pedit[pid][n].dose || '') + ' · ' + (st.pedit[pid][n].status === 'active' ? 'taking' : 'not taking') + ' · ' + st.pedit[pid][n].by + ', ' + st.pedit[pid][n].when]] : []).concat(addedViewIn(n).length ? [['Added to view in', addedViewIn(n).join(', ') + ' (display only; source, indication, and review status unchanged)']] : []) }), 'med:' + n); });
+      [...new Map(M.segs.concat(M.supplySegments || [],M.administrationSegments || []).map(g=>[g[0],g])).values()].forEach((g) => { const d = g[5]; putDet(g[0], Object.assign({}, d, { l: (P && M.why ? [['What it’s for', M.why]] : []).concat(d.l).concat([['Prescribed by', presOf(n, g[0])]]).concat(g[4] === 'man' || g[4] === 'gap' || d.sourceType ? [] : [['Source', SRC[M.src || 'rx']]]).concat(M.links.length ? M.links.map((l) => [T('Grouped under ', 'Shown under ') + condName(l.key), T(REL[l.rel][0].slice(2) + ': ' + l.why, RELP[l.rel])]) : [['Grouped under', 'Not assigned to a condition']]).concat([[T('Patient confirmation', 'Confirmed by you?'), confText(n)]]).concat((st.pedit[pid] || {})[n] ? [[T('Patient update', 'Your update'), (st.pedit[pid][n].dose || '') + ' · ' + (st.pedit[pid][n].status === 'active' ? 'taking' : 'not taking') + ' · ' + st.pedit[pid][n].by + ', ' + st.pedit[pid][n].when]] : []).concat(addedViewIn(n).length ? [['Added to view in', addedViewIn(n).join(', ') + ' (display only; source, indication, and review status unchanged)']] : []) }), 'med:' + n); });
       (M.adm || []).forEach((a, i) => putDet(n + '-adm' + i, { t: n + ' · given', c: '#054F31', l: [['Date', MN[a[1] - 1] + ' ' + a[2] + ', ' + a[0]], ['Administration', a[3]], ['Source', 'Administration record (MedicationAdministration)']], n: '' }, 'med:' + n));
     });
     NOTES.forEach((x) => putDet(x.id, x.d, 'med:' + x.med));
@@ -912,16 +912,16 @@ class Component extends DCLogic {
       const origTxt = origOf(M);
       const peSeg = PE && !window.HTT_RECORD ? [name + '-pe', parseM(PE.start) || (M.segs[0] && M.segs[0][1]) || [Math.floor(NOWM / 12), NOWM % 12 + 1], PE.status === 'stopped' ? (parseM(PE.stop) || [2026, 12]) : null, PE.dose, 'pe', { t: name + ' · updated by patient', c: '#C11574', l: [['Dose (patient)', PE.dose || 'Not given'], ['Taking it?', PE.status === 'active' ? 'Yes' : 'No'], ['Dates (patient)', fmtD(PE.start) + ' – ' + (PE.status === 'stopped' ? fmtD(PE.stop) : 'now')], ['Changed by', PE.by], ['Changed on', PE.when], ['Original record', origTxt]], n: 'The original record is kept. Both appear in this session only.' }] : null;
       if (peSeg) putDet(peSeg[0], peSeg[5], 'med:' + name);
-      const supplied=(M.supplySegments || []);
+      const supplied=(M.supplySegments || []).concat(M.administrationSegments || []);
       const filledOrderIds=new Set(supplied.map(g=>g[5].sourceOrderId).filter(Boolean));
       // Show dispensing history in preference to redundant order dots. All original orders remain available in details.
       const SEGS = peSeg ? [peSeg] : window.HTT_RECORD && supplied.length
-        ? supplied.concat(M.segs.filter(g=>g[4]!=='dispense' && !filledOrderIds.has(g[5]?.sourceOrderId))).sort((a,b)=>(a[5]?.startMonth ?? MI(a[1][0],a[1][1]))-(b[5]?.startMonth ?? MI(b[1][0],b[1][1])))
+        ? supplied.concat(M.segs.filter(g=>g[4]!=='dispense' && (!filledOrderIds.has(g[5]?.sourceOrderId) || g[5]?.directionsChange))).sort((a,b)=>(a[5]?.startMonth ?? MI(a[1][0],a[1][1]))-(b[5]?.startMonth ?? MI(b[1][0],b[1][1])))
         : M.segs;
       const medActive = PE && !window.HTT_RECORD ? PE.status === 'active' : M.active;
       const lastSeg = SEGS.filter((g2) => g2[4] !== 'gap').pop();
       // Review the current product once, including its latest linked dispensing interval.
-      const reviewSeg = window.HTT_RECORD && (M.routineActive ?? M.active) && !M.historyOnly ? SEGS.filter(g => g[4] !== 'gap' && (g[5]?.orderStatus === 'active' || g[4] === 'man' || g[4] === 'pe')).pop() : null;
+      const reviewSeg = window.HTT_RECORD && (M.routineActive ?? M.active) && !M.historyOnly ? SEGS.filter(g => g[4] !== 'gap' && g[4] !== 'administration' && (g[5]?.orderStatus === 'active' || g[4] === 'man' || g[4] === 'pe')).pop() : null;
       const AV = view && view.added;
       const segs = SEGS.map((s) => {
         const [id, a, b, label, kind, d] = s;
@@ -932,27 +932,27 @@ class Component extends DCLogic {
         const width = Math.max(0.6, Math.round((right - left) * 10) / 10);
         const cst0 = CONF[name] && !(CONF[name].status === 'yes' && !hasCompleteDose(name)) ? CONF[name].status : null;
         const gap = kind === 'gap', man = kind === 'man', pe = kind === 'pe';
-        const disp=kind==='dispense', sourceStatus=d?.orderStatus || '';
+        const disp=kind==='dispense', admin=kind==='administration', orderMark=window.HTT_RECORD && d?.sourceType==='MedicationRequest', sourceStatus=d?.orderStatus || '';
         const neutral=!!window.HTT_RECORD && !['active','stopped','cancelled'].includes(sourceStatus) && !man && !pe;
         const active = window.HTT_RECORD && !man && !pe ? sourceStatus==='active' : (!PE && cst0 === 'no' && s === lastSeg) ? false : medActive;
         const near = (x) => selEv && x > rFrom && x - selEv.m >= -2 && x - selEv.m <= 1;
-        const tip = (gap ? 'No claims / held · ' + name : name + ' · ' + ((label && pfd(label)) || d.t)) + (window.HTT_RECORD && sourceStatus ? '\nOrder status: '+sourceStatus : '') + '\n' + (window.HTT_RECORD ? disp ? (d.hasSupply?'Estimated supply: '+d.fillStart+' to '+d.fillEnd+' (end exclusive)':'Fill recorded: '+d.fillStart) + '\nDispensing does not confirm use.' : 'Order recorded ' + (d.orderDate || ML(sm)) : ML(sm) + ' – ' + (b ? ML(em) : 'now')) + (d?.orderNote ? '\nTreatment note: '+d.orderNote : '') + (d?.statusReason ? '\nStatus reason: '+d.statusReason : '') + (man ? '\nAdded by hand' : '') + (pe ? '\nUpdated by ' + PE.by + ' · ' + PE.when + '\nOriginal record: ' + origTxt : '') + (gap ? '' : '\n' + confText(name));
+        const tip = (gap ? 'No claims / held · ' + name : name + ' · ' + ((label && pfd(label)) || d.t)) + (window.HTT_RECORD && sourceStatus ? '\nOrder status: '+sourceStatus : '') + '\n' + (window.HTT_RECORD ? admin ? ('Recorded administrations: '+d.adminStart+' to '+d.adminEnd+' · '+d.adminCount+' completed') : disp ? (d.hasSupply?'Estimated supply: '+d.fillStart+' to '+d.fillEnd+' (end exclusive)':'Fill recorded: '+d.fillStart) + '\nDispensing does not confirm use.' : 'Order recorded ' + (d.orderDate || ML(sm)) : ML(sm) + ' – ' + (b ? ML(em) : 'now')) + (d?.directionsChange ? '\nPrevious directions: '+d.previousDirections+'\nNew recorded directions: '+label : '') + (d?.orderNote ? '\nTreatment note: '+d.orderNote : '') + (d?.statusReason ? '\nStatus reason: '+d.statusReason : '') + (man ? '\nAdded by hand' : '') + (pe ? '\nUpdated by ' + PE.by + ' · ' + PE.when + '\nOriginal record: ' + origTxt : '') + (gap ? '' : '\n' + confText(name));
         const cst = CONF[name] && !(CONF[name].status === 'yes' && !hasCompleteDose(name)) ? CONF[name].status : null;
-        const canReview = P && !gap && (window.HTT_RECORD ? s === reviewSeg : !disp);
+        const canReview = P && !gap && !admin && (window.HTT_RECORD ? s === reviewSeg : !disp);
         const needConf = window.HTT_RECORD ? canReview && (!cst || cst === 'unsure') : canReview && s === lastSeg && ((!cst && medActive && !b) || cst === 'unsure');
         const dotBg = '#fff', dotBorder = '#067647';
         return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 20 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', Needs your review' : ''),
-          pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:disp && !!d.hasSupply, actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
+          pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:(disp && !!d.hasSupply)||admin, isOrderMarker:orderMark, isDoseChange:orderMark&&!!d.directionsChange, isAdministration:admin, markerStyle:orderMark ? (d.directionsChange?'width:12px;height:12px;border-radius:2px;transform:translate(-50%,5px) rotate(45deg);padding:0;min-width:0':'width:12px;height:12px;border-radius:50%;transform:translate(-50%,5px);padding:0;min-width:0') : admin?'border-radius:4px':'', actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
-          bg: gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
-          fg: neutral ? '#475569' : active ? '#067647' : '#912018', border: gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (needConf ? '\nNeeds your review' : '') + (AV ? '\nAdded to view (display only)' : '')));
+          bg: orderMark && d.directionsChange ? '#D97706' : admin ? '#BFE5DF' : disp&&d.hasSupply ? '#D5E5FA' : orderMark&&!needConf ? '#667085' : gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
+          fg: admin ? '#0F766E' : neutral ? '#475569' : active ? '#067647' : '#912018', border: orderMark&&d.directionsChange ? '1px solid #B45309' : admin ? '1px solid #0F766E' : disp&&d.hasSupply ? '1px solid #1849A9' : orderMark&&!needConf ? '1px solid #475467' : gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (needConf ? '\nNeeds your review' : '') + (AV ? '\nAdded to view (display only)' : '')));
       }).filter(Boolean);
       // Source orders remain discrete dated markers. Show a single caption per row,
       // with the reconciled regimen clearly identified rather than overwriting past orders.
       if (window.HTT_RECORD && (segs.length || PE)) {
         const latest = segs.length ? segs.reduce((a,b)=>a.left>=b.left?a:b) : null;
         if (!PE) {
-          if(latest)latest.orderCaption = !latest.isSupply && !!latest.caption;
+          if(latest)latest.orderCaption = !latest.isSupply && !!latest.caption; for(const seg of segs)if(seg.isDoseChange)seg.orderCaption=true;
         } else {
           const reported = PE.status === 'stopped' ? T('Patient reports stopped','You reported stopping') : T('Patient reported: ','You reported: ') + pfd(PE.dose || 'Directions not supplied');
           const id = 'reported-regimen:' + ctx + ':' + name;
@@ -973,7 +973,7 @@ class Component extends DCLogic {
       if (AV) tags.unshift({ label: 'Added to view', style: 'background:#fff;color:#6941C6;border:1px solid #B692F6' });
       tg.forEach((t) => tags.push({ label: TAG[t][0], style: TAG[t][1] }));
       if (PE) tags.push({ label: T('Patient-updated', 'Updated by you'), style: 'background:#FCE7F6;color:#C11574' });
-      const allM = M.segs.concat(M.supplySegments || []).map((g2) => [MI(g2[1][0], g2[1][1]), g2[2] ? MI(g2[2][0], g2[2][1]) : NOWM]);
+      const allM = M.segs.concat(M.supplySegments || [], M.administrationSegments || []).map((g2) => [MI(g2[1][0], g2[1][1]), g2[2] ? MI(g2[2][0], g2[2][1]) : NOWM]);
       const spanLo = Math.min.apply(null, allM.map((x) => x[0])), spanHi = Math.max.apply(null, allM.map((x) => x[1]));
       const fl = view && view.flash;
       const rowObj = R(Object.assign({ label: displayMed.name, fullLabel: name, color: AV ? '#6941C6' : '#101828', hasSub: true, sub: extraSub || (P && M.why ? M.why : M.sub), subColor: medActive ? '#067647' : '#912018',
