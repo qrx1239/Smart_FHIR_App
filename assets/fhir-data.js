@@ -22,7 +22,16 @@
   const medDisplay = typeof module !== 'undefined' && module.exports ? require('./medication-display.js') : root.HTT_MED_DISPLAY;
   function dosageText(d) {
     // Preserve a supplied SIG; structured fields fill in when no SIG is present.
-    if (d.text?.trim()) return d.text.trim();
+    if (d.text?.trim()) {
+      // Normalize only literal frequency grammar; preserve dose, route, cycle and other source instructions.
+      return d.text.trim()
+        .replace(/\b1\s+time(?:\(s\)|s)?\s+every\s+1\s+day(?:\(s\)|s)?(?=\s|[.,;)]|$)/gi,'once daily')
+        .replace(/\b2\s+time(?:\(s\)|s)?\s+every\s+1\s+day(?:\(s\)|s)?(?=\s|[.,;)]|$)/gi,'twice daily')
+        .replace(/\b(\d+)\s+time(?:\(s\)|s)?\s+every\s+1\s+day(?:\(s\)|s)?(?=\s|[.,;)]|$)/gi,'$1 times daily')
+        .replace(/\bevery\s+1\s+day(?:\(s\)|s)?(?=\s|[.,;)]|$)/gi,'daily')
+        .replace(/\b(\d+)\s+time\(s\)/gi,(_,n)=>n+' '+(n==='1'?'time':'times'))
+        .replace(/\b(\d+)\s+(day|hour|week|month|minute)\(s\)/gi,(_,n,u)=>n+' '+u+(n==='1'?'':'s'));
+    }
     const quantity = q => Number.isFinite(q?.value)
       ? [q.comparator, q.value, q.unit || q.code || '(unit not supplied)'].filter(x => x != null && x !== '').join(' ')
       : '';
