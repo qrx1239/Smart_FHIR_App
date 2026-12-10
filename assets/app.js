@@ -892,11 +892,28 @@ class Component extends DCLogic {
         const needConf = P && !gap && s === lastSeg && ((!cst && medActive && !b) || cst === 'no' || cst === 'unsure');
         const dotBg = cst === 'no' ? '#D92D20' : cst === 'unsure' ? '#F79009' : '#fff', dotBorder = cst === 'no' || cst === 'unsure' ? '#fff' : '#067647';
         return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 14 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', needs patient confirmation' : ''),
-          pick: () => { pick(id)(); if (P && !gap) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : pfd(displaySig)) : '', orderCaption: !!window.HTT_RECORD && !gap && width <= 8 && !!displaySig, caption: pfd(displaySig), captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)',
+          pick: () => { pick(id)(); if (P && !gap) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: pfd(displaySig), captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)',
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
           bg: gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
           fg: active ? '#067647' : '#912018', border: gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (AV ? '\nAdded to view (display only)' : '')));
       }).filter(Boolean);
+      // Source orders remain discrete dated markers. Show a single caption per row,
+      // with the reconciled regimen clearly identified rather than overwriting past orders.
+      if (window.HTT_RECORD && segs.length) {
+        const latest = segs.reduce((a,b)=>a.left>=b.left?a:b);
+        if (!PE) {
+          latest.orderCaption = !!latest.caption;
+        } else {
+          const reported = PE.status === 'stopped' ? T('Patient reports stopped','You reported stopping') : T('Patient reported: ','You reported: ') + pfd(PE.dose || 'Directions not supplied');
+          const id = 'reported-regimen:' + ctx + ':' + name;
+          putDet(id,{t:name+' · '+T('Reported regimen','Your reported regimen'),c:PE.status==='stopped'?'#912018':'#067647',l:[['Reported directions',PE.dose || 'Not supplied'],['Reported status',PE.status],['Reported on',PE.when || 'Not supplied'],['Reported by',PE.by || 'Not supplied'],['Original record',origTxt]],n:'This update does not change historical prescription orders or establish treatment duration.'},'med:'+name);
+          const left = pos(NOWM);
+          if(left>=0 && left<=100) {
+            const tip = reported+'\n'+(PE.when||'')+'\nOriginal record: '+origTxt;
+            segs.push(Object.assign({left,width:0,mid:left,needConf:false,padL:0,label:'',orderCaption:true,caption:reported,captionAlign:'right: '+(100-left)+'%; transform: translateX(-6px)',bg:PE.status==='stopped'?'#FEE4E2':'#ABEFC6',fg:PE.status==='stopped'?'#912018':'#067647',border:PE.status==='stopped'?'1px solid #F97066':'1px solid #47CD89',shadow:'none',pick:pick(id),hideBar:true},hover(id,left,tip)));
+          } else latest.orderCaption=!!latest.caption;
+        }
+      }
       const ticks = (M.adm || []).map((a, i) => { const m = MD(a[0], a[1], a[2]); if (!inR(m)) return null; const left = pos(m), id = name + '-adm' + i;
         return Object.assign({ left, pick: pick(id) }, hover(ctx + '-' + id, left, name + ' · given ' + MN[a[1] - 1] + ' ' + a[2] + ', ' + a[0] + '\n' + a[3])); }).filter(Boolean);
       const marks = st.notes ? (M.marks || []).map(([id, at, d]) => { const mm = MI(at[0], at[1]); if (!inR(mm)) return null; return Object.assign(dotBase(id, pos(mm), 18, '#101828', d.t + ' · ' + ML(mm) + '\n' + d.l[0][1]), { radius: '6px', txt: 'N' }); }).filter(Boolean) : [];
