@@ -761,6 +761,25 @@ class Component extends DCLogic {
       return R({ label: T('Hospital, ER & urgent care', 'Visits'), ptEncSub: true, color: '#101828', bg: '#FFFFFF', hasSub: false, sub: '', dots });
     };
     const dxRow = (s, label, ctx0) => { const ctx = ctx0 || s.key;
+      if (window.HTT_RECORD && !s.custom && !s.unassigned) {
+        const history = s.history || [];
+        const names = {onset:'Reported onset',firstRecorded:'First documented in your records',recorded:'Condition documented again',ended:'Reported end or resolution'};
+        const visible = history.filter(e=>inR(MI(e.at[0],e.at[1])));
+        // Combine same-month milestones in one marker so all remain accessible without overlap.
+        const grouped = new Map();
+        for(const e of visible) {const mm=MI(e.at[0],e.at[1]); if(!grouped.has(mm))grouped.set(mm,[]); grouped.get(mm).push(e);}
+        const dots = [...grouped].map(([mm,events])=>{
+          const id=s.key+'-history-'+mm, left=pos(mm), title=events.map(e=>names[e.kind]).join(' / ');
+          const lines=events.flatMap(e=>e.entries.map(x=>[names[e.kind],x.date+' · '+x.source+' · '+x.field]));
+          const tip=title+' · '+ML(mm)+'\n'+lines.map(x=>x[0]+': '+x[1]).join('\n');
+          putDet(id,{t:title+' · '+ML(mm),c:'#1849A9',l:[['Condition',s.name],...lines],n:'Dates reflect the available source records. First documentation may not be when the condition began. An end date does not necessarily indicate a cure.'},'dx:'+s.key);
+          const onsetOnly=events.every(e=>e.kind==='onset'), endedOnly=events.every(e=>e.kind==='ended');
+          return Object.assign(dotBase(id,left,10,onsetOnly?'#fff':endedOnly?'#667085':'#1849A9',tip),{radius:'1px',rot:'45deg',border:onsetOnly?'2px solid #1849A9':'1.5px solid #fff'});
+        });
+        const months=history.map(e=>MI(e.at[0],e.at[1]));
+        const sub=!months.length?'Date not available in your records':months.every(m=>m<rFrom)?'History before selected date range':months.every(m=>m>rTo)?'History after selected date range':'No dated events in this range';
+        return R({label:label||'Condition history',color:'#101828',bg:'#FFFFFF',domId:'row-'+ctx+'-dx-'+s.key,dots,badge:badgeFor('dx:'+s.key,ctx),pop:popFor('dx:'+s.key,ctx),hasSub:!dots.length,sub:!dots.length?sub:''});
+      }
       const dots = s.dx.map(([at, codes, what, src, first], i) => {
         const mm = MI(at[0], at[1]), id = s.key + '-dx' + i, left = pos(mm);
         putDet(id, { t: (first ? 'First recorded · ' : 'Recorded · ') + ML(mm), c: '#3538CD',
@@ -769,7 +788,7 @@ class Component extends DCLogic {
         if (!inR(mm)) return null;
         return Object.assign(dotBase(id, left, first ? 10 : 8, P ? '#1849A9' : '#444CE7', (P ? 'Recorded at a visit' : DXSRC[src]) + ' · ' + ML(mm) + '\n' + (s.who || '') + '' + (first ? '\nFirst recorded' : '') + '\n' + what), { radius: P ? '1px' : (src === 'prob' ? '2px' : '50%'), rot: P ? '45deg' : '0deg', txt: '', border: '1.5px solid #fff' });
       }).filter(Boolean);
-      return R({ label: label || T('Diagnosis records', 'Condition recorded'), color: '#101828', bg: '#FFFFFF', domId: 'row-' + ctx + '-dx-' + s.key, dots, badge: badgeFor('dx:' + s.key, ctx), pop: popFor('dx:' + s.key, ctx), hasSub: dots.length === 0, sub: dots.length === 0 ? 'Nothing in this date range' : '' });
+      return R({ label: label || T('Diagnosis records', 'Condition history'), color: '#101828', bg: '#FFFFFF', domId: 'row-' + ctx + '-dx-' + s.key, dots, badge: badgeFor('dx:' + s.key, ctx), pop: popFor('dx:' + s.key, ctx), hasSub: dots.length === 0, sub: dots.length === 0 ? 'Nothing in this date range' : '' });
     };
     const imgRow = (ids, label, rel) => {
       const dots = ids.map((id) => IMGS[id]).filter((I) => I && inR(I.m)).map((I) => dotBase(I.id, pos(I.m), 8, '#667085', I.name + ' · ' + ML(I.m) + '\n' + (P ? I.plain : I.res)));
@@ -1060,7 +1079,7 @@ class Component extends DCLogic {
       const hideFn = (ref) => () => { const current=this.state.hidden[pid] || {}; this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:[...new Set((current[s.key]||[]).concat(ref))]}))}); };
       const removable=(ref,label)=>({canRemoveView:true,removeView:hideFn(ref),removeAria:'Remove '+label+' from this view',canHide:false});
       const rows = [R({ isAxis: true, isLine: false, label: 'Timeline', axRec: false }), encRow(s.key, ['hosp', 'er', 'uc'], true)];
-      if (s.dx.length) rows.push(dxRow(s));
+      if (s.dx.length || (window.HTT_RECORD && !s.custom && !s.unassigned)) rows.push(dxRow(s));
       const ownImg = (s.img || []).map((x) => x[0]);
       const imgIds = IMGORDER.slice();
       const imgOnT = (t) => !!(st.imgOn[pid] || {})[s.key + '|' + t];
@@ -1258,7 +1277,7 @@ class Component extends DCLogic {
     const bRows = [R({ isAxis: true, isLine: false, label: 'Timeline' })];
     const encTypes = ['hosp', 'er', 'uc'].filter((t) => has('enc:' + t));
     if (encTypes.length) bRows.push(optionalBuild(encRow('build', encTypes, false),encTypes.map(t=>'enc:'+t)));
-    sel.filter((k) => k.indexOf('cond:') === 0).forEach((k) => { const s = ALL.find((x) => x.key === k.slice(5)); if (s) bRows.push(optionalBuild(dxRow(s, T('Dx records · ', 'Recorded · ') + s.name, 'build'),[k])); });
+    sel.filter((k) => k.indexOf('cond:') === 0).forEach((k) => { const s = ALL.find((x) => x.key === k.slice(5)); if (s) bRows.push(optionalBuild(dxRow(s, T('Dx records · ', 'Condition history · ') + s.name, 'build'),[k])); });
     const bImg = has('img:all') ? IMGORDER : sel.filter((k) => k.indexOf('img:') === 0).map((k) => k.slice(4));
     if (bImg.length) bRows.push(optionalBuild(imgRow(bImg),sel.filter(k=>k.startsWith('img:'))));
     sel.filter(k=>k.startsWith('study:')).forEach(k=>{const g=STUDIES[k.slice(6)];if(g)bRows.push(optionalBuild(studyRow(g,'build'),[k]));});
@@ -1860,7 +1879,7 @@ class Component extends DCLogic {
       conditionEmptyText: conditionOptions.length ? 'No ongoing conditions are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
       tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests, measurements & procedures'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'My health timeline', overSub: 'Explore medicines, test results and visits together.', overSub2: 'Select a medicine or result to see its details.', overSub3: 'Choose which tests and measurements to display.',
           howBars: window.HTT_RECORD ? 'Colored bars estimate medicine supply. Green: active order; red: stopped or cancelled order; gray: other or unknown order status. Markers without supply duration show dates only.' : 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
-          legVisit: 'Visit', legDx: 'Recorded condition', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
+          legVisit: 'Visit', legDx: 'Condition history', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
           footTitle: 'Connected records', footLinked: 'sources linked', footExp: 'needs sign-in', footNote: 'Records may be incomplete or incorrect. Review them with your care team.', footBtn: 'Manage connections',
           srcIntro: window.HTT_RECORD ? 'This session reads records from one SMART FHIR test server. Record availability shows which requests succeeded.' : 'Places you connected so Health Through Time can read your records. To fix something in your records, contact that office.', srcOk: '✓ Connected', srcExpLbl: '⚠ Sign-in expired' }
         : { title: 'Patient health summary', viewTag: 'Clinician view', overTitle: 'Patient timeline', overSub: 'Medications, results, and encounters on one timeline.', overSub2: 'Condition-specific tests and studies are preselected from available records. Adjust the timeline for clinical review; the source record remains unchanged.',
