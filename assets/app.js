@@ -1097,19 +1097,19 @@ class Component extends DCLogic {
         chipKey: s.key, showLabChips: true, hasTestGuide:expanded && !!s.testGuide?.length, testGuideText:(s.testGuide||[]).join(' · '), testPicker: testPickerFor(s.key), rows: displayRows,
         emptyNote: { show: false, text: '' },
         isAdded: !!s.custom, addedTag: s.custom ? s.by + ' · ' + s.at : '', cardBorder: s.custom ? '2px dashed #667085' : s.unassigned ? '1.5px dashed #84ADFF' : '1.5px solid #528BFF',
-        showFooter: true, canOpen: formFor !== s.key, medFormOpen: formFor === s.key && !P, patFormOpen: formFor === s.key && P, canRemove: !!s.custom && !P,
+        showFooter: (P && formFor !== s.key) || formFor === s.key || (!!s.custom && !P), canOpen: formFor !== s.key, medFormOpen: formFor === s.key && !P, patFormOpen: formFor === s.key && P, canRemove: !!s.custom && !P, showManualMedEntry:!P,
         canCustomize: !P, custOpen: custOn, custStr: String(custOn), custLabel: custOn ? 'Done customizing' : 'Customize table',
         toggleCust: () => this.setState({ cust: custOn ? null : s.key, addPick: '' }),
         addPick: st.cust === s.key ? st.addPick : '', addOpts, onAddPick: (e) => this.setState({ addPick: e.target.value }),
         addItem: () => { const k = this.state.addPick; if (!k) return; this.setState({ extra: setPid('extra', Object.assign({}, extraAll, { [s.key]: ext.concat([k]) })), addPick: '' }); },
-        hasHidden: hid.length > 0, hiddenList,
+        hasHidden: hid.length > 0, hiddenList, hasHiddenContributions:hid.includes('rep:row'), restoreContributions:()=>{const current=this.state.hidden[pid]||{};this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:(current[s.key]||[]).filter(ref=>ref!=='rep:row')}))});},
         openInBuild: () => this.setState({ mode: 'build', sel: setPid('sel', buildSel), bAdded: setPid('bAdded', extHere.slice()), savedOn: null, bPanel: false }),
         histOpen: histOn, histStr: String(histOn), histItems, histEmpty: histOn && histItems.length === 0,
         showAddMedicationRow:true,
         histLabel: '+ Add medication',
         toggleHist: () => this.setState({ histOpen: histOn ? null : s.key, histQ: '', [openKey]:Object.assign({},this.state[openKey],{[pid]:Object.assign({},open,{[s.key]:true})}) }),
         addLabel: P ? '+ Add something we’re missing' : '+ Add a med to ' + s.name,
-        openForm: () => this.setState({ formFor: s.key, fErr: '', f: Object.assign({}, BLANK) }),
+        openForm: () => this.setState({ formFor: s.key, histOpen:null, fErr: '', f: Object.assign({}, BLANK) }),
         remove: () => this.setState({ conds: setPid('conds', conds.filter((c) => c.key !== s.key)), added: setPid('added', added.filter((a) => a.sec !== s.key)), formFor: null })
       };
     });
