@@ -1247,7 +1247,17 @@ class Component extends DCLogic {
           style: (DXA[s.key] || {}).a === k ? 'background:#1849A9;color:#fff;border-color:#1849A9' : 'background:#fff;color:#101828;border-color:#D0D5DD',
           pick: () => this.setState({ dxOpen: '', dxAns: Object.assign({}, this.state.dxAns, { [pid]: Object.assign({}, DXA, { [s.key]: { a: k, when: stamp() } }) }) }) })),
         hasDate: !!firstDx || !!s.custom,
-        ckey: s.key, hasStory: !s.unassigned && s.key !== 'ua' && !s.custom, storyLabel: P ? 'Read my story' : 'Read their story', storyAria: (P ? 'Read my story for ' : 'Read their story for ') + s.name, openStory: () => { this.setState({ sTopic: 'story', revOpen: false, sDet: { kind: 'story', id: s.key }, rTab: 'meds', mTab: 'meds' }); showTop('rcol-top'); }, dateLine: (() => { const oe = (st.onsetEd[pid] || {})[s.key]; const rec = firstDx ? T('From record: ', 'From your records: ') + ML(MI(firstDx[0][0], firstDx[0][1])) : '';
+        ckey: s.key, hasStory: !s.unassigned && s.key !== 'ua' && !s.custom, storyLabel: P ? 'Read my story' : 'Read their story', storyAria: (P ? 'Read my story for ' : 'Read their story for ') + s.name, openStory: () => { this.setState({ sTopic: 'story', revOpen: false, sDet: { kind: 'story', id: s.key }, rTab: 'meds', mTab: 'meds' },()=>{
+          const panel=document.getElementById('rcol-top'), card=document.getElementById('card-'+s.key);
+          if(panel){panel.scrollTop=0;const body=panel.querySelector('.sidescroll');if(body)body.scrollTop=0;}
+          const reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const behavior=reduced?'auto':'smooth';
+          if(window.matchMedia('(min-width: 901px)').matches && card && panel){
+            // Align the selected condition with the sticky story panel's top edge.
+            const top=parseFloat(window.getComputedStyle(panel).top)||12;
+            window.scrollTo({top:Math.max(0,window.scrollY+card.getBoundingClientRect().top-top),behavior});
+          }else if(panel){panel.scrollIntoView({behavior,block:'start'});}
+        }); }, dateLine: (() => { const oe = (st.onsetEd[pid] || {})[s.key]; const rec = firstDx ? T('From record: ', 'From your records: ') + ML(MI(firstDx[0][0], firstDx[0][1])) : '';
           const patSaid = oe ? T('Patient stated: ', 'You said: ') + fmtD(oe.date) : (s.onset && s.onset.indexOf('(patient report)') >= 0 ? T('Patient stated: ', 'You said: ') + s.onset.replace(' (patient report)', '').replace(/^About/, 'about') : '');
           return [rec, patSaid].filter(Boolean).join(' · ') || (s.custom ? 'Onset: ' + s.onset : ''); })(),
         canEditOnset: P && st.onsetOpen !== s.key && !s.unassigned, onsetBtn: (st.onsetEd[pid] || {})[s.key] ? 'Change' : 'Add when it started', onsetOpen: st.onsetOpen === s.key,
