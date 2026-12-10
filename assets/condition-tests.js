@@ -18,15 +18,17 @@
     uacr:lab('Urine albumin/creatinine ratio','14959-1 9318-7'),
     potassium:lab('Potassium','2823-3 6298-4'),
     bp:lab('Blood pressure','8480-6 8462-4'),
-    lipids:lab('Cholesterol panel','2093-3 2085-9 18262-6 13457-7 2571-8 43396-1'),
+    lipids:lab('Cholesterol panel','2093-3 2085-9 2089-1 18262-6 13457-7 2571-8 43396-1'),
     bnp:lab('BNP / NT-proBNP','30934-4 33762-6 71425-3'),
-    lvef:lab('Heart pumping (ejection fraction)','10230-1 8807-0'),
+    lvef:lab('Heart pumping (ejection fraction)','10230-1 8807-0 33878-0'),
     tsh:lab('TSH','3016-3 11579-0'),
     ft4:lab('Free T4','3024-7'),
     oxygen:lab('Oxygen saturation','59408-5 2708-6'),
     lung:lab('Lung function (FEV1, FVC, peak flow)','20150-9 19870-5 19926-5 33452-4'),
     inflammation:lab('Inflammation (CRP, ESR)','1988-5 30522-7 4537-7 30341-2'),
     anemia:lab('Blood counts (hemoglobin, hematocrit, MCV)','718-7 4544-3 787-2'),
+    bloodCount:lab('Blood counts (white cells and platelets)','6690-2 777-3 26515-7'),
+    liver:lab('Liver enzymes (ALT, AST)','1742-6 1920-8'),
     ferritin:lab('Ferritin','2276-4'),
     phq:lab('Depression score (PHQ-9)','44261-6 89204-2'),
     cea:lab('CEA','2039-6'),
@@ -57,19 +59,19 @@
   const coronary='https://www.heart.org/en/health-topics/heart-attack/diagnosing-a-heart-attack';
   const oa='https://www.arthritis.org/diseases/osteoarthritis';
   const rules=[
-    {sct:'44054006 46635009',icd:/^E(?:10|11)(?:\.|$)/,labs:'a1c glucose egfr uacr',studies:'retinal',sources:[ada,adaGeneral]},
+    {sct:'44054006 46635009',icd:/^E(?:10|11)(?:\.|$)/,labs:'a1c glucose egfr uacr creat',studies:'retinal',sources:[ada,adaGeneral]},
     {sct:'15777000 714628002',icd:/^R73\.03$/,labs:'a1c glucose',sources:[adaGeneral]},
     {sct:'38341003 59621000',icd:/^I10(?:\.|$)/,labs:'bp creat potassium egfr uacr',studies:'ecg',sources:[bp]},
     {sct:'53741008 414545008 22298006 401303003 401314000',icd:/^I(?:20|21|22|25)(?:\.|$)/,labs:'lipids',studies:'ecg echo coronary stress',sources:[coronary,'https://www.heart.org/en/health-topics/heart-attack/diagnosing-a-heart-attack/exercise-stress-test','https://www.heart.org/en/health-topics/cholesterol/how-to-get-your-cholesterol-tested']},
-    {sct:'88805009 84114007',icd:/^I50(?:\.|$)/,labs:'bnp lvef creat potassium',studies:'echo ecg chest',sources:[hf]},
-    {sct:'431855005 431856006 433144002 431857002 433146009 127013003 90781000119102 157141000119108',icd:/^N18(?:\.|$)/,labs:'egfr creat uacr',studies:'renal',sources:[renal,ada]},
+    {sct:'88805009 84114007',icd:/^I50(?:\.|$)/,labs:'bnp lvef creat potassium egfr',studies:'echo ecg chest',sources:[hf]},
+    {sct:'431855005 431856006 433144002 431857002 433146009 127013003 90781000119102 157141000119108',icd:/^N18(?:\.|$)/,labs:'egfr creat uacr potassium',studies:'renal',sources:[renal,ada]},
     {sct:'431857002 433146009',icd:/^N18\.(?:4|5|6)$/,labs:'',studies:'dialysis transplant',onlyRecordedStudies:true,sources:['https://www.kidney.org/kidney-topics/choosing-treatment-kidney-failure']},
     {sct:'195967001 233678006',icd:/^J45(?:\.|$)/,labs:'lung',studies:'spirometry',sources:['https://www.lung.org/lung-health-diseases/lung-disease-lookup/asthma/symptoms-diagnosis/how-is-asthma-diagnosed']},
     {sct:'185086009 13645005',icd:/^J44(?:\.|$)/,labs:'lung oxygen',studies:'spirometry chest',sources:['https://www.lung.org/lung-health-diseases/lung-disease-lookup/copd/symptoms-diagnosis/diagnosing']},
     {sct:'55822004 302870006',icd:/^E78(?:\.|$)/,labs:'lipids',sources:['https://www.heart.org/en/health-topics/cholesterol/how-to-get-your-cholesterol-tested']},
     {sct:'83664006',icd:/^E03(?:\.|$)/,labs:'tsh ft4',sources:['https://www.thyroid.org/hypothyroidism/']},
     {sct:'49436004',icd:/^I48(?:\.|$)/,labs:'tsh',studies:'ecg echo',sources:['https://www.heart.org/en/health-topics/atrial-fibrillation/treatment-and-prevention-of-atrial-fibrillation/afib-diagnosis']},
-    {sct:'69896004',icd:/^M0[56](?:\.|$)/,labs:'inflammation',sources:['https://www.arthritis.org/diseases/rheumatoid-arthritis']},
+    {sct:'69896004',icd:/^M0[56](?:\.|$)/,labs:'inflammation liver anemia bloodCount',sources:['https://www.arthritis.org/diseases/rheumatoid-arthritis']},
     {sct:'64859006',icd:/^M8[01](?:\.|$)/,studies:'dxa',sources:['https://www.bonehealthandosteoporosis.org/patients/diagnosis-information/']},
     {sct:'239873007',icd:/^M17(?:\.|$)/,studies:'knee',sources:[oa]},
     {sct:'239872002',icd:/^M16(?:\.|$)/,studies:'hip',sources:[oa]},
@@ -103,7 +105,7 @@
     }
     for(const id of studyIds) {
       const t=tests[id];if(!t) continue;
-      const related=[...new Map(entries.filter(e=>(e.kind==='Procedure'?e.sourceStatus==='completed':e.kind==='DiagnosticReport'&&['final','amended','corrected','appended'].includes(e.sourceStatus)) && matchesTest(t,e.concept,true)).map(e=>[e.id,e])).values()];
+      const related=[...new Map(entries.filter(e=>(e.kind==='Procedure'?e.sourceStatus==='completed':e.kind==='DiagnosticReport'&&['final','amended','corrected','appended'].includes(e.sourceStatus)) && (matchesTest(t,e.concept,true) || (!(e.concept?.coding||[]).some(c=>c.code) && ((id==='echo' && /^echocardiogram$/i.test((e.concept?.text||e.name||'').trim())) || (id==='chest' && /^chest x-ray$/i.test((e.concept?.text||e.name||'').trim())))))).map(e=>[e.id,e])).values()];
       if(related.length || matched.some(r=>!r.onlyRecordedStudies && split(r.studies).includes(id))) names.push(t.label);
       if(related.length) groups.push({key:id,label:t.label,entries:related});
     }
