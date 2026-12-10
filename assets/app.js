@@ -1846,7 +1846,7 @@ class Component extends DCLogic {
     const SS = st.shareSel || {};
     const shareExpOpts = ['24 hours', '7 days', '30 days'].map((x) => ({ label: x, on: String(st.shareExp === x), pick: () => this.setState({ shareExp: x }), style: st.shareExp === x ? 'background:#1570EF;color:#fff;border-color:#1570EF;font-weight:700' : 'background:#fff;color:#1849A9;border-color:#B2DDFF' }));
     const shareCats = SHARE_CATS.map(([k, label, rows]) => ({ label: label + (rows.length ? ' (' + rows.length + ')' : ' · none'), none: !rows.length, has: !!rows.length, on: !!SS[k] && !!rows.length, onStr: String(!!SS[k] && !!rows.length),
-      mark: !rows.length ? '–' : (SS[k] ? '✓' : '+'), style: !rows.length ? 'background:#F9FAFB;color:#98A2B3;border-color:#EAECF0;cursor:default' : SS[k] ? 'background:#1570EF;color:#fff;border-color:#1570EF;font-weight:700' : 'background:#fff;color:#1849A9;border-color:#B2DDFF',
+      mark: !rows.length ? '–' : (SS[k] ? '✓' : '+'), style: !rows.length ? 'background:#F9FAFB;color:#98A2B3;border-color:#EAECF0;cursor:default' : SS[k] ? 'background:#1849A9;color:#fff;border-color:#1849A9;font-weight:700' : 'background:#fff;color:#1849A9;border-color:#B2DDFF',
       toggle: () => { if (rows.length && !this.state.healthLinkBusy) this.setState({ healthLink:'',healthLinkMessage:'',shareSel: Object.assign({}, this.state.shareSel, { [k]: !this.state.shareSel[k] }) }); } }));
     const shareSecs = SHARE_CATS.filter(([k, , rows]) => SS[k] && rows.length).map(([k, label, rows]) => ({kind:k, label, rows: rows.map((r) => Object.assign({ hasSub: !!r.sub }, r)) }));
 
