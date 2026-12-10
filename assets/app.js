@@ -810,6 +810,9 @@ class Component extends DCLogic {
     };
     const labRow = (k, ctx, rel) => {
       const l = LABS.find((x) => x.key === k); if (!l) return null;
+      const fullLabName = l.sourceName || l.name;
+      // Only remove explicit specimen qualifiers; retain method and other clinically distinct qualifiers.
+      const shortLabName = (P ? (PLAB[l.key] || l.name) : l.name).replace(/\s*\((?:serum(?:\s*(?:\/|or|and)\s*plasma)?|plasma(?:\s*(?:\/|or|and)\s*serum)?|(?:whole\s+|venous\s+|arterial\s+|capillary\s+)?blood|urine|saliva|csf|cerebrospinal fluid)\)\s*/gi,' ').trim();
       const last = l.vals[l.vals.length - 1][2];
       const vis = l.vals.filter(([y, m]) => inR(MI(y, m)));
       const limits = window.HTT_TESTS.referenceLimits(l,vis.map(x=>x[2]).concat(last));
@@ -826,13 +829,13 @@ class Component extends DCLogic {
         putDet(id, { t: l.name + ' · ' + v + ' ' + l.unit, c: outOf(l, v) ? '#B93815' : '#854A0E',
           l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', l.ref + ' (' + l.unit + ')'], ['Status', outOf(l, v) ? 'Out of range' : (l.hi !== undefined || l.lo !== undefined ? 'In range' : 'Reference range not provided')], ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
           n: near.length || enc.length ? T('Nearby items (±1 month) shown for timing only.', 'Things that happened around the same time are listed. That doesn’t mean one caused the other.') : '' }, 'lab:' + k);
-        return Object.assign(dotBase(id, left, 14, '#EAAA08', l.name + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + (outOf(l, v) ? 'Out of range (' + l.ref + ')' : (l.hi !== undefined || l.lo !== undefined ? 'In range (' + l.ref + ')' : 'Reference range not provided'))),
+        return Object.assign(dotBase(id, left, 14, '#EAAA08', l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + (outOf(l, v) ? 'Out of range (' + l.ref + ')' : (l.hi !== undefined || l.lo !== undefined ? 'In range (' + l.ref + ')' : 'Reference range not provided'))),
           { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, border: '1.5px solid #fff' });
       });
       const summaryId = 'lab-summary:' + ctx + ':' + k;
       const lastDate = l.vals[l.vals.length - 1];
       putDet(summaryId, {t:l.name,c:'#854A0E',l:[['Latest result',last+(l.unit?' '+l.unit:'')],['Latest recorded',ML(MI(lastDate[0],lastDate[1]))],['Reference range',l.ref || 'Not supplied']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName]] : []).concat(l.code ? [['Test code',l.code]] : []),n:'Select a result on the timeline for its individual details.'}, 'lab:'+k);
-      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: P ? (PLAB[l.key] || l.name) : l.name, fullLabel:l.sourceName || l.name, labNamePick:pick(summaryId), labNameAria:'View test details for '+(l.sourceName || l.name), color: '#101828', hasSub: true, sub: (P ? 'Latest: ' : 'Latest ') + last + (P ? '' : flagOf(l, last)) + (l.unit ? ' ' + l.unit : '') + (limits.length ? ' · ' + limits.map(x=>x.label).join(' · ') : ''), subColor: outOf(l, last) ? '#B93815' : '#475467',
+      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: shortLabName, fullLabel: l.name === fullLabName ? fullLabName : l.name + ' — ' + fullLabName, labNamePick:pick(summaryId), labNameAria:'View test details for '+(l.sourceName || l.name), color: '#101828', hasSub: true, sub: (P ? 'Latest: ' : 'Latest ') + last + (P ? '' : flagOf(l, last)) + (l.unit ? ' ' + l.unit : '') + (limits.length ? ' · ' + limits.map(x=>x.label).join(' · ') : ''), subColor: outOf(l, last) ? '#B93815' : '#475467',
         dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: limits.map(x=>({top:yOf(x.value),label:x.label,title:x.title})), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
     };
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
