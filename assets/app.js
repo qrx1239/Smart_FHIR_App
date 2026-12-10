@@ -1916,6 +1916,7 @@ class Component extends DCLogic {
       sideBack: () => { if (this.state.rTab === 'details') this.setState({ rTab: 'meds' }); else if (this.state.sDet) this.setState({ sDet: null }); else this.setState({ revOpen: false }); },
       shareCats, shareSecs, shareNone: shareSecs.length === 0,
       healthLinkAllowed: !!(window.HTT_RECORD?.shareIdentity?.synthetic),
+      healthLinkNotAllowed: !window.HTT_RECORD?.shareIdentity?.synthetic, healthLinkNoSelection: !shareSecs.length,
       healthLinkDisabled: !window.HTT_RECORD?.shareIdentity?.synthetic || !shareSecs.length || !!st.healthLinkBusy,
       healthLinkBusy: !!st.healthLinkBusy, healthLinkMessage:st.healthLinkMessage||'', healthLinkUrl:st.healthLink||'', hasHealthLink:!!st.healthLink,
       createHealthLink: async () => {
