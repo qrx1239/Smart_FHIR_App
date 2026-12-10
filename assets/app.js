@@ -1968,6 +1968,14 @@ class Component extends DCLogic {
         return { attItems: items, attNone: !items.length, attTitle: items.length ? 'Review your records' : 'No review items flagged', attEmptyText:'' }; })(),
       shareExpOpts, srcShow: true, srcActStyle: P && !window.HTT_RECORD ? 'display:flex' : 'display:none', srcCount: CONN0.length, srcExpN: CONN0.filter((c) => connOf(c) === 'expired').length, srcExpired: CONN0.filter((c) => connOf(c) === 'expired').length > 0,
       srcExpTxt: (() => { const n = CONN0.filter((c) => connOf(c) === 'expired').length; return n ? n + (n === 1 ? ' needs' : ' need') + ' you to sign in again' : ''; })(),
+      floatingSourcesCount: window.HTT_RECORD ? '1 connected source' : CONN0.length + (CONN0.length===1?' sample source':' sample sources'),
+      floatingSourcesNote: window.HTT_RECORD ? 'More connected records could give a fuller picture. Additional connections are not yet supported.' : 'Sample sources only. Connecting more records is a demonstration feature.',
+      floatingSourcesUnavailable: window.HTT_RECORD ? (window.HTT_RECORD.unavailable?.length || 0) : 0,
+      floatingSourcesHasUnavailable: !!(window.HTT_RECORD?.unavailable?.length),
+      floatingSourcesOpen: () => this.setState({sTopic:'sources',sDet:null,rTab:'meds',revOpen:false,mTab:'meds',medReviewGuide:false},()=>{
+        const panel=document.getElementById('sidecard');
+        if(panel){const reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;panel.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});const select=panel.querySelector('select');if(select)select.focus({preventScroll:true});}
+      }),
       openSources: () => this.setState({ sTopic: 'sources', sDet: null, rTab: 'meds', revOpen: false, mTab: 'meds' }),
       connAddOpen: !!st.connAdd, toggleConnAdd: () => this.setState({ connAdd: !this.state.connAdd }),
       connList: CONN0.map((c) => { const stt = connOf(c), setC = (v) => () => this.setState({ connSt: Object.assign({}, this.state.connSt, { [pid]: Object.assign({}, CST, { [c.id]: v }) }) });
