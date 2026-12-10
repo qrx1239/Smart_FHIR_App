@@ -913,24 +913,24 @@ class Component extends DCLogic {
         const gap = kind === 'gap', man = kind === 'man', pe = kind === 'pe';
         const disp=kind==='dispense', sourceStatus=d?.orderStatus || '';
         const neutral=!!window.HTT_RECORD && !['active','stopped','cancelled'].includes(sourceStatus) && !man && !pe;
-        const active = window.HTT_RECORD ? sourceStatus==='active' : (!PE && cst0 === 'no' && s === lastSeg) ? false : medActive;
+        const active = window.HTT_RECORD && !man && !pe ? sourceStatus==='active' : (!PE && cst0 === 'no' && s === lastSeg) ? false : medActive;
         const near = (x) => selEv && x > rFrom && x - selEv.m >= -2 && x - selEv.m <= 1;
-        const tip = (gap ? 'No claims / held · ' + name : name + ' · ' + ((label && pfd(label)) || d.t)) + '\n' + (window.HTT_RECORD ? disp ? (d.hasSupply?'Estimated supply: '+d.fillStart+' to '+d.fillEnd+' (end exclusive)':'Fill recorded: '+d.fillStart) + '\nDispensing does not confirm use.' : 'Order recorded ' + (d.orderDate || ML(sm)) : ML(sm) + ' – ' + (b ? ML(em) : 'now')) + (d?.orderNote ? '\nTreatment note: '+d.orderNote : '') + (d?.statusReason ? '\nStatus reason: '+d.statusReason : '') + (man ? '\nAdded by hand' : '') + (pe ? '\nUpdated by ' + PE.by + ' · ' + PE.when + '\nOriginal record: ' + origTxt : '') + (gap ? '' : '\n' + confText(name));
+        const tip = (gap ? 'No claims / held · ' + name : name + ' · ' + ((label && pfd(label)) || d.t)) + (window.HTT_RECORD && sourceStatus ? '\nOrder status: '+sourceStatus : '') + '\n' + (window.HTT_RECORD ? disp ? (d.hasSupply?'Estimated supply: '+d.fillStart+' to '+d.fillEnd+' (end exclusive)':'Fill recorded: '+d.fillStart) + '\nDispensing does not confirm use.' : 'Order recorded ' + (d.orderDate || ML(sm)) : ML(sm) + ' – ' + (b ? ML(em) : 'now')) + (d?.orderNote ? '\nTreatment note: '+d.orderNote : '') + (d?.statusReason ? '\nStatus reason: '+d.statusReason : '') + (man ? '\nAdded by hand' : '') + (pe ? '\nUpdated by ' + PE.by + ' · ' + PE.when + '\nOriginal record: ' + origTxt : '') + (gap ? '' : '\n' + confText(name));
         const cst = CONF[name] && !(CONF[name].status === 'yes' && !hasCompleteDose(name)) ? CONF[name].status : null;
         const needConf = P && !gap && !disp && s === lastSeg && (window.HTT_RECORD ? active && (!cst || cst==='unsure') : ((!cst && medActive && !b) || cst === 'no' || cst === 'unsure'));
         const dotBg = cst === 'no' ? '#D92D20' : cst === 'unsure' ? '#F79009' : '#fff', dotBorder = cst === 'no' || cst === 'unsure' ? '#fff' : '#067647';
         return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 14 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', needs patient confirmation' : ''),
-          pick: () => { pick(id)(); if (P && !gap && !disp && (!window.HTT_RECORD || active)) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:disp && !!d.hasSupply, actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)',
+          pick: () => { pick(id)(); if (P && !gap && !disp && (!window.HTT_RECORD || active)) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:disp && !!d.hasSupply, actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
           bg: gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
           fg: neutral ? '#475569' : active ? '#067647' : '#912018', border: gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (AV ? '\nAdded to view (display only)' : '')));
       }).filter(Boolean);
       // Source orders remain discrete dated markers. Show a single caption per row,
       // with the reconciled regimen clearly identified rather than overwriting past orders.
-      if (window.HTT_RECORD && segs.length) {
-        const latest = segs.reduce((a,b)=>a.left>=b.left?a:b);
+      if (window.HTT_RECORD && (segs.length || PE)) {
+        const latest = segs.length ? segs.reduce((a,b)=>a.left>=b.left?a:b) : null;
         if (!PE) {
-          latest.orderCaption = !latest.isSupply && !!latest.caption;
+          if(latest)latest.orderCaption = !latest.isSupply && !!latest.caption;
         } else {
           const reported = PE.status === 'stopped' ? T('Patient reports stopped','You reported stopping') : T('Patient reported: ','You reported: ') + pfd(PE.dose || 'Directions not supplied');
           const id = 'reported-regimen:' + ctx + ':' + name;
@@ -938,8 +938,8 @@ class Component extends DCLogic {
           const left = pos(NOWM);
           if(left>=0 && left<=100) {
             const tip = reported+'\n'+(PE.when||'')+'\nOriginal record: '+origTxt;
-            segs.push(Object.assign({left,width:0,mid:left,needConf:false,padL:0,label:'',orderCaption:true,caption:reported,reportedCaption:true,captionAlign:'right: '+(100-left)+'%; transform: translateX(-6px)',bg:PE.status==='stopped'?'#FEE4E2':'#ABEFC6',fg:PE.status==='stopped'?'#912018':'#067647',border:PE.status==='stopped'?'1px solid #F97066':'1px solid #47CD89',shadow:'none',pick:pick(id),hideBar:true},hover(id,left,tip)));
-          } else latest.orderCaption=!!latest.caption;
+            segs.push(Object.assign({left,width:0,mid:left,needConf:false,padL:0,label:'',orderCaption:true,caption:reported,reportedCaption:true,captionAlign:'right: '+(100-left)+'%; transform: translateX(-6px)',bg:PE.status==='stopped'?'#FEE4E2':'#ABEFC6',fg:PE.status==='stopped'?'#912018':'#067647',border:PE.status==='stopped'?'1px solid #F97066':'1px solid #47CD89',shadow:'none',pick:pick(id),hideBar:true,barDisplay:'none',barTop:8,barHeight:22,captionTop:8},hover(id,left,tip)));
+          } else if(latest)latest.orderCaption=!!latest.caption;
         }
       }
       const ticks = (M.adm || []).map((a, i) => { const m = MD(a[0], a[1], a[2]); if (!inR(m)) return null; const left = pos(m), id = name + '-adm' + i;
@@ -1184,7 +1184,7 @@ class Component extends DCLogic {
         const lanes=[];
         const segments=group.segs.slice().sort((a,b)=>a.left-b.left || b.width-a.width);
         for(const seg of segments){
-          if(seg.hideBar){seg.lane=0;continue;}
+          if(seg.hideBar){seg.lane=0;seg.barDisplay='none';continue;}
           const start=seg.left,end=Math.max(start+0.6,seg.actualRight ?? start+seg.width);
           let lane=lanes.findIndex(right=>right<=start+0.01);
           if(lane<0)lane=lanes.length;
@@ -1588,7 +1588,7 @@ class Component extends DCLogic {
           if(PE0)events.push({when:'9999',body:product.name+' — Your report ('+(PE0.when||'date not supplied')+'): '+(PE0.status==='stopped'?'not taking':PE0.dose||'directions not supplied')+'.'});
         }
         events.sort((a,b)=>a.when.localeCompare(b.when));
-        const lines=[{isH:false,isB:false,isP:true,t:intro},{isH:true,isB:false,isP:false,t:'Medication history from your records'}].concat(events.length?events.map(e=>({isH:false,isB:false,isP:true,t:(e.when==='9999'?'':(e.when?e.when.slice(0,10)+' · ':'Date not supplied · '))+e.body})): [{isH:false,isB:false,isP:true,t:'No related medication orders were returned.'}]);
+        const lines=[{isH:false,isB:false,isP:true,t:intro},{isH:true,isB:false,isP:false,t:'Medication history from your records'}].concat(events.length?events.map(e=>({isH:false,isB:false,isP:true,t:(e.when==='9999'?'':(e.when?'Order dated '+e.when.slice(0,10)+' · ':'Order date not supplied · '))+e.body})): [{isH:false,isB:false,isP:true,t:'No related medication orders were returned.'}]);
         lines.push({isH:false,isB:false,isP:true,t:'Order dates and estimated medication supply do not establish actual use. Treatment notes are taken from the source; this story does not infer causes or recommend changes.'});
         return {lines,teaser:c.plain,head:c.summary,rows:[],checks:[]};
       }
@@ -1855,8 +1855,8 @@ class Component extends DCLogic {
       resetConditionChoices: () => { const prefs=Object.assign({},this.state.conditionPrefs,{[pid]:{}}); persistConditionPrefs(prefs); this.setState({conditionPrefs:prefs,conditionMode:'main'}); },
       conditionEmpty: visibleConditions.length === 0,
       conditionEmptyText: conditionOptions.length ? 'No ongoing conditions are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
-      tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests, measurements & procedures'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose tests, measurements & procedures to add test results to a condition’s timeline.' : 'To get you started, we’ve added a few lab tests related to each condition.', overSub3: window.HTT_RECORD ? 'This changes your view only.' : 'You can change them anytime.',
-          howBars: 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
+      tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests, measurements & procedures'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose tests, measurements & procedures to add test results to a condition’s timeline.' : 'To get you started, we’ve added a few lab tests related to each condition.', overSub3: window.HTT_RECORD ? 'Medicine bars estimate your supply from pharmacy fills, not whether you took each dose. Changing the timeline does not change your records.' : 'You can change them anytime.',
+          howBars: window.HTT_RECORD ? 'Colored bars estimate medicine supply. Green: active order; red: stopped or cancelled order; gray: other or unknown order status. Markers without supply duration show dates only.' : 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
           legVisit: 'Visit', legDx: 'Recorded condition', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
           footTitle: 'Connected records', footLinked: 'sources linked', footExp: 'needs sign-in', footNote: 'Records may be incomplete or incorrect. Review them with your care team.', footBtn: 'Manage connections',
           srcIntro: window.HTT_RECORD ? 'This session reads records from one SMART FHIR test server. Record availability shows which requests succeeded.' : 'Places you connected so Health Through Time can read your records. To fix something in your records, contact that office.', srcOk: '✓ Connected', srcExpLbl: '⚠ Sign-in expired' }
