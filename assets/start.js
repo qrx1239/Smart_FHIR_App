@@ -11,13 +11,13 @@
   };
   node('record-signout').addEventListener('click', window.HTT_SIGN_OUT);
   async function mount() {
-    const response = await fetch('./assets/app-template.json?v=navy-logo-73d3702');
+    const response = await fetch('./assets/app-template.json?v=clean-header-dec10');
     if (!response.ok) throw new Error('The timeline could not be loaded.');
     const tree = await response.json();
     window.HTT_MOUNT(tree);
     node('app').hidden = false;
     node('welcome').hidden = true;
-    node('record-tools').hidden = false;
+    node('record-tools').hidden = true;
     if (!window.HTT_RECORD) {
       node('record-tools').querySelector('a').hidden = true;
       node('load-details').hidden = true;
@@ -60,6 +60,8 @@
       HTT_RECORD.unavailable = types.filter((type, i) => results[i].status === 'rejected');
       if (HTT_RECORD.unavailable.length) node('load-details').open = true;
       messages.push(...HTT_RECORD.warnings);
+      HTT_RECORD.retrievedAt = new Date().toISOString();
+      HTT_RECORD.availabilityMessages = messages.slice();
       for (const text of messages) { const li = document.createElement('li'); li.textContent = text; node('load-status').append(li); }
       // Remove the OAuth callback parameters after the client has stored its session.
       if (params.has('code') || params.has('state')) history.replaceState(null, '', location.pathname);
