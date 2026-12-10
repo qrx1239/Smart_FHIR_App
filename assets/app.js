@@ -1338,7 +1338,7 @@ class Component extends DCLogic {
     const spanBtns = [[NOWM - 11, 'Last 1 yr'], [NOWM - 59, 'Last 5 yrs'], [NOWM - 119, 'Last 10 yrs'], [MI(PT.since, 1), 'All (since ' + PT.since + ')']].map(([v, label]) => ({ label, pressed: String(spanIs(v)), style: spanIs(v) ? on : off, pick: () => this.setState({ rFrom: v, rTo: NOWM, focus: null }) }));
     const condTables = tablesCond.filter(t => {
       const condition = ALL.find(c => c.key === t.ckey);
-      return st.conditionMode === 'all' || chosenCondition(condition);
+      return !!condition && !condition.unassigned && (st.conditionMode === 'all' || chosenCondition(condition));
     });
     const conditionOptions = ALL.filter(c => !c.unassigned).map(c => ({
       key: c.key, name: c.name, checked: chosenCondition(c), description: c.displayPolicy ? c.displayPolicy.label : 'Main health condition',
@@ -1701,7 +1701,7 @@ class Component extends DCLogic {
       onConditionQuery: e => this.setState({conditionQuery:e.target.value}), conditionSearchEmpty: !conditionGroups.length,
       resetConditionChoices: () => { const prefs=Object.assign({},this.state.conditionPrefs,{[pid]:{}}); persistConditionPrefs(prefs); this.setState({conditionPrefs:prefs,conditionMode:'main'}); },
       conditionEmpty: visibleConditions.length === 0,
-      conditionEmptyText: conditionOptions.length ? 'No common ongoing diagnoses are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
+      conditionEmptyText: conditionOptions.length ? 'No ongoing conditions are selected. You can choose conditions to display or use Show all recorded conditions to see other source entries.' : 'No condition records were returned. Check Record availability for details.',
       tables: isBuild ? [buildTable] : condTables, axisLines, axisLabels, selLine, howToOpen: !!st.howTo, howToStr: String(!!st.howTo), toggleHowTo: () => this.setState({ howTo: !this.state.howTo }), lblLabChips: T('Add to timeline:', 'Choose tests, measurements & procedures'), w: P ? { title: 'Your health at a glance', viewTag: 'Patient view', overTitle: 'Your health over time', overSub: 'See your medicines, test results, and visits together.', overSub2: window.HTT_RECORD ? 'Use Choose tests, measurements & procedures to add test results to a condition’s timeline. This changes your view only.' : 'To get you started, we’ve added a few lab tests related to each condition. You can change them anytime.',
           howBars: 'Medication dates recorded in your history.', howDots: 'Visits and test results over time.', howTapK: 'Tap an item:', howTap: 'See its details.', chipHint: 'Tap a test to show or hide it. This only changes your view.', dotHint: 'Select a dot or medicine for details.',
           legVisit: 'Visit', legDx: 'Recorded condition', legLab: 'Test result', legMed: 'Medicine', sideTitle: 'Your health information', findMed: 'Find a medicine', noMatch: 'No current medicine matches',
