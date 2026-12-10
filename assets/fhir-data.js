@@ -109,6 +109,24 @@
       const dx = records.filter(x => date(x.recordedDate)).map((x,i) => [date(x.recordedDate), code(x.code),
         'Source: Condition/' + x.id + ' · Recorded: ' + x.recordedDate + ' · Clinical status: ' + (status(x.clinicalStatus) || 'not supplied') + ' · Verification: ' + (status(x.verificationStatus) || 'not supplied'),
         (x.category || []).some(c => c.coding?.some(y => y.code === 'problem-list-item')) ? 'prob' : 'enc', i === 0]);
+      // Keep clinical milestones separate from documentation dates; never infer a date from status alone.
+      const historyByMonth = new Map();
+      const milestone = (kind, value, source, field) => {
+        const at = remember(value);
+        if (!at) return;
+        const key = kind + ':' + month(at);
+        const item = historyByMonth.get(key) || {kind, at, entries: []};
+        item.entries.push({date:value, source:'Condition/' + (source.id || 'unknown'), field});
+        historyByMonth.set(key,item);
+      };
+      for (const x of records) {
+        milestone('onset', x.onsetDateTime || x.onsetPeriod?.start, x, x.onsetDateTime ? 'onsetDateTime' : 'onsetPeriod.start');
+        milestone('recorded', x.recordedDate, x, 'recordedDate');
+        milestone('ended', x.abatementDateTime || x.abatementPeriod?.start, x, x.abatementDateTime ? 'abatementDateTime' : 'abatementPeriod.start');
+      }
+      const history = [...historyByMonth.values()].sort((a,b)=>month(a.at)-month(b.at));
+      const firstRecorded = history.find(x=>x.kind==='recorded');
+      if(firstRecorded) firstRecorded.kind='firstRecorded';
       const sourceName = label(r.code, 'Unnamed condition');
       Object.assign(group, {name: conditionPolicy.patientLabel(r, sourceName), sourceName, code: code(r.code), flags: [], who: r.recorder?.display || 'Not recorded',
         displayPolicy: conditionPolicy.aggregate(records), chronicDiagnosis: conditionPolicy.chronicDiagnosis(records), shareDiagnosis: conditionPolicy.shareableDiagnosis(records), sourceRecords,
@@ -116,7 +134,7 @@
         summary: 'Source status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : '') + (r.recordedDate ? ' · Last recorded ' + r.recordedDate : ''),
         plain: 'Record status: ' + statuses + (records.length > 1 ? ' · ' + records.length + ' recorded entries' : ''),
         onset: r.onsetDateTime || r.onsetPeriod?.start || r.onsetString || 'Not recorded',
-        docLabs: [], dx, img: [], meds: [], stable: []});
+        docLabs: [], dx, history, img: [], meds: [], stable: []});
       delete group.records;
     }
     const other = {key: 'ua', name: 'Other recorded information', code: '', summary: 'No condition link supplied by the source', plain: 'These records are not linked to a particular health condition.',
