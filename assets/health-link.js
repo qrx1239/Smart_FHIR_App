@@ -1,0 +1,34 @@
+/* Synthetic-only SMART Health Link document. No access token or raw patient identifiers leave the app. */
+(function(root){
+'use strict';
+const API='https://api.vaxx.link/api/shl';
+const base64url=value=>{const bytes=typeof value==='string'?new TextEncoder().encode(value):value;let binary='';for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary).replace(/=+$/g,'').replace(/\+/g,'-').replace(/\//g,'_');};
+const escapeXml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+const entry=resource=>({fullUrl:'urn:uuid:'+crypto.randomUUID(),resource});
+const codes={meds:'10160-0',conds:'11450-4',allergies:'48765-2',tests:'30954-2',procs:'47519-4',vax:'11369-6',visits:'46240-8'};
+function bundle(identity,sections){
+ const now=new Date().toISOString();
+ const patient=entry({resourceType:'Patient',name:[{text:identity.name}],...(identity.birthDate?{birthDate:identity.birthDate}:{})});
+ const author=entry({resourceType:'Organization',name:'Health Through Time (synthetic demonstration)'});
+ const composition=entry({resourceType:'Composition',status:'final',type:{coding:[{system:'http://loinc.org',code:'60591-5',display:'Patient summary Document'}]},subject:{reference:patient.fullUrl},date:now,author:[{reference:author.fullUrl}],title:'Selected health information — synthetic demonstration',section:sections.map(sec=>({title:sec.label,code:{coding:[{system:'http://loinc.org',code:codes[sec.kind],display:sec.label}]},text:{status:'generated',div:'<div xmlns="http://www.w3.org/1999/xhtml"><p>Selected patient summary. Not independently verified; missing information is not evidence of absence.</p><ul>'+sec.rows.map(r=>'<li><b>'+escapeXml(r.name)+'</b>'+[r.sub,r.right,r.extra].filter(Boolean).map(v=>' — '+escapeXml(v)).join('')+'</li>').join('')+'</ul></div>'}}))});
+ return {resourceType:'Bundle',identifier:{system:'urn:ietf:rfc:3986',value:'urn:uuid:'+crypto.randomUUID()},type:'document',timestamp:now,entry:[composition,patient,author]};
+}
+async function create(identity,sections,onProgress=()=>{}){
+ if(!identity?.synthetic||!Array.isArray(sections)||!sections.length)throw Error('Sharing is restricted to explicitly marked synthetic patients with selected records.');
+ onProgress('Encrypting selected information…');
+ const jose=await import('https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm');
+ const key=crypto.getRandomValues(new Uint8Array(32));
+ const token=await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle(identity,sections)))).setProtectedHeader({alg:'dir',enc:'A256GCM',cty:'application/fhir+json'}).encrypt(key);
+ onProgress('Creating your demo health link…');
+ const created=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+ if(!created.ok)throw Error('Demo hosting service could not create the link.');
+ const shl=await created.json();
+ if(typeof shl.id!=='string'||!shl.id||typeof shl.managementToken!=='string')throw Error('Unexpected demo service response.');
+ const manifest=API+'/'+encodeURIComponent(shl.id);
+ if(manifest.length>128)throw Error('Manifest URL exceeds the SMART Health Link limit.');
+ const uploaded=await fetch(manifest+'/file',{method:'POST',headers:{'content-type':'application/fhir+json',authorization:'Bearer '+shl.managementToken},body:token});
+ if(!uploaded.ok)throw Error('Encrypted summary could not be uploaded.');
+ return 'https://viewer.tcpdev.org/shlink.html#shlink:/'+base64url(JSON.stringify({url:manifest,key:base64url(key),label:'Health Through Time demo summary'}));
+}
+root.HTT_HEALTH_LINK={create,bundle};
+})(window);

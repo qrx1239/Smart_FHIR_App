@@ -1837,7 +1837,7 @@ class Component extends DCLogic {
     const backTo = (inDet || inSD) && st.revOpen ? T('Reviews', 'Review') : topic === 'story' ? 'all stories' : topic === 'visits' ? 'hospitalizations and visits' : topicLabel0;
     // Sharing uses confirmed diagnoses, independently of timeline display preferences.
     const shareDiagnoses = CHRONIC_CONDS.filter(c => window.HTT_RECORD ? c.shareDiagnosis === true : !c.custom && c.status.v === 'confirmed');
-    const SHARE_CATS = [['meds', 'Medications', shareItems.map((m) => ({ name: m.name, sub: m.dose, right: m.statusText, color: m.statusColor }))],
+    const SHARE_CATS = [['meds', 'Medications', shareItems.map((m) => ({ name: m.name, sub: m.dose, right: m.statusText, extra: m.peHas ? m.peNote : '', color: m.statusColor }))],
       ['conds', 'Chronic diagnoses', shareDiagnoses.map(c => ({name:c.name,sub:(c.sourceRecords || []).length && c.sourceRecords.every(r=>['resolved','inactive','remission'].includes(r.clinical)) ? 'Past diagnosis' : '',right:'Confirmed in record',color:'#344054'}))], ['allergies', 'Allergies', ALG.map((a) => ({ name: a.name, sub: (a.kind || 'Allergy') + (a.reaction ? ' · ' + a.reaction : ''), right: a.reaction ? '' : 'Reaction not recorded', color: '#475467' }))],
       ['tests', 'Lab results', uOf('tests').map((u) => ({ name: u.vals.name, sub: [[u.vals.value, u.vals.unit].filter(Boolean).join(' '), fullD(u.vals.date)].filter(Boolean).join(' · '), right: uTag(u), color: '#C11574' })).concat(LABS.map((L) => { const v = lastVal(L); return { name: L.name, sub: v[2] + ' ' + L.unit + ' · ' + ML(MI(v[0], v[1])), right: labFlag(L, v[2]), color: '#B54708' }; }))],
       ['procs', 'Procedures and devices', uOf('procs').map((u) => ({ name: u.vals.name, sub: [fullD(u.vals.date), u.vals.detail].filter(Boolean).join(' · '), right: uTag(u), color: '#C11574' }))], ['vax', 'Vaccinations', uOf('vax').map((u) => ({ name: u.vals.name, sub: [fullD(u.vals.date), u.vals.dose].filter(Boolean).join(' · '), right: uTag(u), color: '#C11574' }))],
@@ -1847,7 +1847,7 @@ class Component extends DCLogic {
     const shareExpOpts = ['24 hours', '7 days', '30 days'].map((x) => ({ label: x, on: String(st.shareExp === x), pick: () => this.setState({ shareExp: x }), style: st.shareExp === x ? 'background:#1570EF;color:#fff;border-color:#1570EF;font-weight:700' : 'background:#fff;color:#1849A9;border-color:#B2DDFF' }));
     const shareCats = SHARE_CATS.map(([k, label, rows]) => ({ label: label + (rows.length ? ' (' + rows.length + ')' : ' · none'), none: !rows.length, has: !!rows.length, on: !!SS[k] && !!rows.length, onStr: String(!!SS[k] && !!rows.length),
       mark: !rows.length ? '–' : (SS[k] ? '✓' : '+'), style: !rows.length ? 'background:#F9FAFB;color:#98A2B3;border-color:#EAECF0;cursor:default' : SS[k] ? 'background:#1570EF;color:#fff;border-color:#1570EF;font-weight:700' : 'background:#fff;color:#1849A9;border-color:#B2DDFF',
-      toggle: () => { if (rows.length) this.setState({ shareSel: Object.assign({}, this.state.shareSel, { [k]: !this.state.shareSel[k] }) }); } }));
+      toggle: () => { if (rows.length && !this.state.healthLinkBusy) this.setState({ healthLink:'',healthLinkMessage:'',shareSel: Object.assign({}, this.state.shareSel, { [k]: !this.state.shareSel[k] }) }); } }));
     const shareSecs = SHARE_CATS.filter(([k, , rows]) => SS[k] && rows.length).map(([k, label, rows]) => ({kind:k, label, rows: rows.map((r) => Object.assign({ hasSub: !!r.sub }, r)) }));
 
     const srcOrg = (v) => { if (window.HTT_RECORD) return typeof v === 'string' ? v.replace(/Facility claim/g, 'Encounter record').replace(/Pharmacy claims/g, 'Medication orders') + ' · SMART FHIR sandbox' : v; if (typeof v !== 'string') return v; const hosp = CONN0.find((c) => c.id === 'h1').name;
@@ -1915,12 +1915,27 @@ class Component extends DCLogic {
       suggLists: Object.keys(SUGG).map((id) => ({ id, opts: SUGG[id] })),
       sideBack: () => { if (this.state.rTab === 'details') this.setState({ rTab: 'meds' }); else if (this.state.sDet) this.setState({ sDet: null }); else this.setState({ revOpen: false }); },
       shareCats, shareSecs, shareNone: shareSecs.length === 0,
+      healthLinkAllowed: !!(window.HTT_RECORD?.shareIdentity?.synthetic),
+      healthLinkDisabled: !window.HTT_RECORD?.shareIdentity?.synthetic || !shareSecs.length || !!st.healthLinkBusy,
+      healthLinkBusy: !!st.healthLinkBusy, healthLinkMessage:st.healthLinkMessage||'', healthLinkUrl:st.healthLink||'', hasHealthLink:!!st.healthLink,
+      createHealthLink: async () => {
+        const identity=window.HTT_RECORD?.shareIdentity;
+        if(!identity?.synthetic || !shareSecs.length || this.state.healthLinkBusy)return;
+        this.setState({healthLinkBusy:true,healthLink:'',healthLinkMessage:'Preparing selected information…'});
+        try{
+          const url=await window.HTT_HEALTH_LINK.create(identity,shareSecs,msg=>this.setState({healthLinkMessage:msg}));
+          this.setState({healthLink:url,healthLinkBusy:false,healthLinkMessage:'Scan the QR code or open the shared summary.'},()=>{
+            const holder=document.getElementById('htt-health-qr');if(holder&&window.QRCode){holder.textContent='';try{new QRCode(holder,{text:url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}catch(_){this.setState({healthLinkMessage:'QR code unavailable. Use the link below.'});}}
+          });
+        }catch(e){this.setState({healthLinkBusy:false,healthLinkMessage:'Could not create the demo health link. Try again.'});}
+      },
+      copyHealthLink: async()=>{try{await navigator.clipboard.writeText(this.state.healthLink);this.setState({healthLinkMessage:'Link copied.'});}catch(_){this.setState({healthLinkMessage:'Select and copy the link below.'});}},
       rBandTitle: medTab ? 'Medication list' : 'Details', rBandBg: medTab ? '#ECFDF3' : '#F2F4F7', rBandLine: medTab ? '#079455' : '#475467', rBandColor: medTab ? '#067647' : '#1D2939', rBandBorder: medTab ? '#ABEFC6' : '#D0D5DD',
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
       medItems, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
       togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
-      shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => this.setState({ shareOpen: !this.state.shareOpen }), shareItems, shareCount: shareItems.length,
+      shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => {if(!this.state.healthLinkBusy)this.setState({ shareOpen: !this.state.shareOpen,healthLink:'',healthLinkMessage:'' });}, shareItems, shareCount: shareItems.length,
       signedInAs: window.HTT_RECORD ? pname + ' (sandbox patient)' : P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
       viewBarBg: P ? '#1570EF' : '#1D2939', viewBarFill: '#FFFFFF', viewTitle: P ? 'Patient view' : 'Clinician view', viewIcon: P ? '' : '🩺',
       pidBtns, viewBtns, showRecordViewSwitch:false, modeTabs, ptName: PT.name, ptShort: PT.name.split(' · ')[0], ptInitials: PT.name.split(' · ')[0].trim().split(/\s+/).filter(Boolean).slice(0,2).map(n=>Array.from(n)[0].toLocaleUpperCase()).join('') || '—', ptAge: 'Age ' + (PT.name.split(' · ')[1] || ''), syntheticDemoPatient: !window.HTT_RECORD || !!PT.syntheticDemo, chips: [ALL.filter((c) => !c.unassigned && c.key !== 'ua').length + ' conditions', curNames.length + ' current meds · ' + pastNames.length + ' past', PT.chips[2]],

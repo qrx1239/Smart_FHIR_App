@@ -11,7 +11,7 @@
   };
   node('record-signout').addEventListener('click', window.HTT_SIGN_OUT);
   async function mount() {
-    const response = await fetch('./assets/app-template.json?v=timeline-period-20261210');
+    const response = await fetch('./assets/app-template.json?v=smart-health-link-20261210');
     if (!response.ok) throw new Error('The timeline could not be loaded.');
     const tree = await response.json();
     window.HTT_MOUNT(tree);
@@ -57,6 +57,7 @@
       });
       records.Medication=[...medicationIncludes.values()];
       window.HTT_RECORD = HTT_FHIR.mapRecord(patient, records, client.state?.serverUrl || 'sandbox');
+      HTT_RECORD.shareIdentity = {name: HTT_RECORD.patientData.label, birthDate: patient.birthDate || '', synthetic: !!HTT_RECORD.patientData.syntheticDemo && /^https:\/\/r4\.smarthealthit\.org(?:\/|$)/i.test(client.state?.serverUrl || '')};
       HTT_RECORD.unavailable = types.filter((type, i) => results[i].status === 'rejected');
       if (HTT_RECORD.unavailable.length) node('load-details').open = true;
       messages.push(...HTT_RECORD.warnings);
