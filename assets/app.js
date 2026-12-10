@@ -1203,7 +1203,7 @@ class Component extends DCLogic {
           const selected = this.state.picked;
           if (selected && det[selected]) this.setState({selectedGrouping:{id:selected,condition:s.name,label:grouping,reason:r.relReason || ''}});
         };
-        const compactLink = {doc:'✓ Linked in your records',sug:'Suggested connection',added:'Added by you',unk:'No direct link recorded'}[r.relType] || grouping;
+        const compactLink = {doc:'✓ Documented connection',sug:'Suggested connection',added:'Added by you',unk:'No direct link recorded'}[r.relType] || grouping;
         const annotate = (items, compact=false) => (items || []).map(item=>Object.assign({},item,{tip:(item.tip || '')+(compact?'':suffix),tipLink:compact?compactLink:'',aria:(item.aria || item.tip || '')+(compact?', '+compactLink:suffix.replace(/\n/g,', ')),pick:contextualPick(item.pick)}));
         return Object.assign({},r,{showGroupingInfo:false,showRelBadge:false,showRelDetails:false,
           fullLabel:(r.fullLabel || r.label || '')+suffix, labNamePick:contextualPick(r.labNamePick),
