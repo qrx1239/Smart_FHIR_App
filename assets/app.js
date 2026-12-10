@@ -1918,25 +1918,25 @@ class Component extends DCLogic {
       healthLinkAllowed: !!(window.HTT_RECORD?.shareIdentity?.synthetic),
       healthLinkNotAllowed: !window.HTT_RECORD?.shareIdentity?.synthetic, healthLinkNoSelection: !shareSecs.length,
       healthLinkDisabled: !window.HTT_RECORD?.shareIdentity?.synthetic || !shareSecs.length || !!st.healthLinkBusy,
-      healthLinkBusy: !!st.healthLinkBusy, healthLinkMessage:st.healthLinkMessage||'', healthLinkUrl:st.healthLink||'', hasHealthLink:!!st.healthLink,
+      healthLinkBusy: !!st.healthLinkBusy, healthLinkMessage:st.healthLinkMessage||'', healthLinkUrl:st.healthLink||'', hasHealthLink:!!st.healthLink, healthLinkChoosing:!st.healthLink, healthLinkShowManual:!!st.healthLinkManual, healthLinkTitle:st.healthLink?'Your health link is ready':'Share your health information', healthLinkStep:st.healthLink?'Step 2 of 2 · Share information':'Step 1 of 2 · Choose information', healthLinkProgress:st.healthLink?'100%':'50%', changeHealthLinkSelection:()=>this.setState({healthLink:'',healthLinkMessage:'',healthLinkManual:false}),
       createHealthLink: async () => {
         const identity=window.HTT_RECORD?.shareIdentity;
         if(!identity?.synthetic || !shareSecs.length || this.state.healthLinkBusy)return;
-        this.setState({healthLinkBusy:true,healthLink:'',healthLinkMessage:'Preparing selected information…'});
+        this.setState({healthLinkBusy:true,healthLink:'',healthLinkManual:false,healthLinkMessage:'Preparing selected information…'});
         try{
           const url=await window.HTT_HEALTH_LINK.create(identity,shareSecs,msg=>this.setState({healthLinkMessage:msg}));
           this.setState({healthLink:url,healthLinkBusy:false,healthLinkMessage:'Scan the QR code or open the shared summary.'},()=>{
-            const holder=document.getElementById('htt-health-qr');if(holder&&window.QRCode){holder.textContent='';try{new QRCode(holder,{text:url,width:240,height:240,correctLevel:QRCode.CorrectLevel.M});}catch(_){this.setState({healthLinkMessage:'QR code unavailable. Use the link below.'});}}
+            const holder=document.getElementById('htt-health-qr');const modal=document.getElementById('htt-sharing-dialog');if(modal)modal.scrollTop=0;if(holder&&window.QRCode){holder.textContent='';try{new QRCode(holder,{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});}catch(_){this.setState({healthLinkMessage:'QR code unavailable. Copy or open the link instead.'});}}else this.setState({healthLinkMessage:'QR code unavailable. Copy or open the link instead.'});
           });
         }catch(e){this.setState({healthLinkBusy:false,healthLinkMessage:'Could not create the demo health link. Try again.'});}
       },
-      copyHealthLink: async()=>{try{await navigator.clipboard.writeText(this.state.healthLink);this.setState({healthLinkMessage:'Link copied.'});}catch(_){this.setState({healthLinkMessage:'Select and copy the link below.'});}},
+      copyHealthLink: async()=>{try{await navigator.clipboard.writeText(this.state.healthLink);this.setState({healthLinkMessage:'Link copied.'});}catch(_){this.setState({healthLinkManual:true,healthLinkMessage:'Select and copy the link below.'});}},
       rBandTitle: medTab ? 'Medication list' : 'Details', rBandBg: medTab ? '#ECFDF3' : '#F2F4F7', rBandLine: medTab ? '#079455' : '#475467', rBandColor: medTab ? '#067647' : '#1D2939', rBandBorder: medTab ? '#ABEFC6' : '#D0D5DD',
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
       medItems, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
       togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
-      shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => {if(!this.state.healthLinkBusy)this.setState({ shareOpen: !this.state.shareOpen,healthLink:'',healthLinkMessage:'' });}, shareItems, shareCount: shareItems.length,
+      shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => {if(!this.state.healthLinkBusy)this.setState({ shareOpen: !this.state.shareOpen,healthLink:'',healthLinkMessage:'',healthLinkManual:false });}, shareItems, shareCount: shareItems.length,
       signedInAs: window.HTT_RECORD ? pname + ' (sandbox patient)' : P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
       viewBarBg: P ? '#1570EF' : '#1D2939', viewBarFill: '#FFFFFF', viewTitle: P ? 'Patient view' : 'Clinician view', viewIcon: P ? '' : '🩺',
       pidBtns, viewBtns, showRecordViewSwitch:false, modeTabs, ptName: PT.name, ptShort: PT.name.split(' · ')[0], ptInitials: PT.name.split(' · ')[0].trim().split(/\s+/).filter(Boolean).slice(0,2).map(n=>Array.from(n)[0].toLocaleUpperCase()).join('') || '—', ptAge: 'Age ' + (PT.name.split(' · ')[1] || ''), syntheticDemoPatient: !window.HTT_RECORD || !!PT.syntheticDemo, chips: [ALL.filter((c) => !c.unassigned && c.key !== 'ua').length + ' conditions', curNames.length + ' current meds · ' + pastNames.length + ' past', PT.chips[2]],
