@@ -122,3 +122,24 @@ test('chronic-only list rejects acute diagnoses and non-disease findings regardl
   for(const code of ['I21.9','I25.2','A41.9','J02.9','K05.1','Z56.0','R73.03','not-a-code']) assert.equal(chronicDiagnosis([icd(code)]),false,code);
   assert.equal(chronicDiagnosis([{...employment,code:{...employment.code,text:'Diabetes'}}]),false);
 });
+
+test('condition milestones retain explicit CKD stage changes and evidence-backed assessments, not repeated diagnosis entries',()=>{
+  const c=input.Condition[0];
+  const stage=(id,code,recordedDate,label,extra={})=>({...c,id,recordedDate,onsetDateTime:'2022-01-01',
+    code:{text:'Chronic kidney disease '+label,coding:[{system:'http://hl7.org/fhir/sid/icd-10-cm',code}]},
+    stage:[{summary:{text:label}}],...extra});
+  const rows=[
+    stage('ckd-3a','N18.31','2022-01-01','Stage 3a'),
+    stage('ckd-3b','N18.32','2022-06-01','Stage 3b'),
+    stage('ckd-repeat','N18.32','2023-01-01','Stage 3b',{note:[{text:'Routine follow-up.'}]}),
+    stage('ckd-assessment','N18.32','2024-01-01','Stage 3b',{note:[{text:'Kidney function stable.'}],evidence:[{detail:[{reference:'Observation/test'}]}]})
+  ];
+  const groups=convert({Condition:rows}).patientData.conds.filter(c=>!c.unassigned);
+  assert.equal(groups.length,1);
+  const group=groups[0];
+  assert.equal(group.sourceRecords.length,4);
+  assert.deepEqual(group.history.map(e=>e.kind),['onset','firstRecorded','stage','assessment']);
+  assert.equal(group.history.find(e=>e.kind==='stage').entries[0].detail,'Stage 3a → Stage 3b');
+  assert.equal(group.history.find(e=>e.kind==='assessment').entries[0].detail,'Kidney function stable.');
+  assert(!group.history.some(e=>e.at[0]===2023));
+});
