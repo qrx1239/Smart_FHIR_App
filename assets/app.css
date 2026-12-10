@@ -192,3 +192,10 @@ button{font-family:inherit}
 
 .test-picker-toggle:hover{filter:brightness(.94)}
 .test-picker-toggle:focus-visible{outline:2px solid #0F766E;outline-offset:2px}
+
+/* Inline add row: aligned to the existing timeline label column. */
+.add-medication-row{display:flex;align-items:stretch;margin:0 16px;border-top:1px solid #EAECF0;border-bottom:1px solid #EAECF0;min-height:38px;background:#fff}
+.rowlbl.add-medication-cell{padding:4px 8px;justify-content:center;border-left:3px solid transparent;background:#F8FAFC}
+.add-medication-inline{font:inherit;font-size:12px;font-weight:600;color:#1849A9;cursor:pointer;border:1px dashed #98B5E8;border-radius:5px;background:#fff;min-height:30px;width:100%;text-align:left;padding:4px 7px}
+.add-medication-inline:hover{background:#EFF8FF}.add-medication-inline:focus-visible{outline:2px solid #1849A9;outline-offset:2px}
+.add-medication-empty{flex:1;min-width:0;background:#fff}.inline-medication-picker{margin:6px 16px 10px}
