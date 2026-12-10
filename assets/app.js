@@ -1521,7 +1521,7 @@ class Component extends DCLogic {
       t.chipToggle = () => this.setState({ chipOpen: Object.assign({}, this.state.chipOpen, { [pid]: Object.assign({}, CHO, { [t.chipKey]: !opened }) }) }); });
     const allOpen = condTables.length > 0 && condTables.every(t => open[t.ckey]);
     const pidBtns = Object.keys(this.D).map((k) => ({ label: this.D[k].label, pressed: String(pid === k), style: pid === k ? 'background:#4338CA;color:#fff;border:1.5px solid #4338CA;font-weight:700' : 'background:#fff;color:#312E81;border:1.5px solid #A5B4FC',
-      pick: () => this.setState({ pid: k, picked: null, hover: null, formFor: null, revExp: null, respSent: null, cust: null, savedOn: null, focus: null, rFrom: NOWM - 59, rTo: NOWM }) }));
+      pick: () => this.setState({ pid: k, medReviewGuide:false, picked: null, hover: null, formFor: null, revExp: null, respSent: null, cust: null, savedOn: null, focus: null, rFrom: NOWM - 59, rTo: NOWM }) }));
     const viewBtns = [];
     const modeTabs = [['cond', 'Auto-built by condition'], ['build', 'Build my view']].map(([v, label]) => ({ label, pressed: String(st.mode === v), style: st.mode === v ? 'background:#fff;color:#101828;box-shadow:0 1px 3px rgba(16,24,40,0.15)' : 'background:transparent;color:#344054', pick: () => this.setState({ mode: v }) }));
     const focusEv = ACUTE.find((e) => e.id === st.focus);
@@ -1807,7 +1807,7 @@ class Component extends DCLogic {
       isDemo: !window.HTT_RECORD, hasFHIRRecord: !!window.HTT_RECORD, retrievedLabel: window.HTT_RECORD?.retrievedAt ? 'Records retrieved: '+new Date(window.HTT_RECORD.retrievedAt).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}) : '', recordAvailability: window.HTT_RECORD?.availabilityMessages || [], recordBrief: window.HTT_RECORD ? (window.HTT_RECORD.unavailable?.length ? 'Some records unavailable · ' : '')+'Sandbox records · Review with your care team. Sharing is a prototype.' : 'Fictional sample records for demonstration.', recordNotice: window.HTT_RECORD ? (window.HTT_RECORD.unavailable?.length ? 'Some record sections are unavailable; see Record availability. ' : '') + 'Sandbox records · Medication bars estimate supply from recorded fills; markers without days’ supply show recorded dates only. Neither confirms use. Reviews and edits stay in this session; they are not sent to the EHR or care team. Sharing is a prototype.' : 'Sample preview · Fictional patients. Reviews, edits, connections, and sharing are demonstration features.',
       recordFooter: window.HTT_RECORD ? 'Read-only FHIR sandbox connection. Only retrieved records are shown. Missing data is not proof that an event did not happen.' : 'Fictional sample records for a classroom demonstration.',
       sTopic: topic, topicOpts: TOPICS.map(([v, label]) => ({ v, label, sel: v === topic })), topicOptsInfo: TOPICS.filter((t) => TOPIC_INFO.indexOf(t[0]) >= 0).map(([v, label]) => ({ v, label, sel: v === topic })), topicOptsTools: TOPICS.filter((t) => TOPIC_INFO.indexOf(t[0]) < 0).map(([v, label]) => ({ v, label, sel: v === topic })), optInfoLabel: T('Health information', 'Your health information'), topicLabel: backTo,
-      onTopic: (e) => this.setState({ sTopic: e.target.value, sDet: null, rTab: 'meds', revOpen: false, changed: e.target.value === 'changed', revFilter: e.target.value === 'done' ? 'done' : this.state.revFilter }),
+      onTopic: (e) => this.setState({ medReviewGuide:false, sTopic: e.target.value, sDet: null, rTab: 'meds', revOpen: false, changed: e.target.value === 'changed', revFilter: e.target.value === 'done' ? 'done' : this.state.revFilter }),
       tBg: '#1570EF', tLine: '#1570EF', tColor: '#1849A9', tBorder: '#EAECF0',
       vReview: inRev || (inList && topic === 'done'), revBack: inRev, vDetails: inDet, vSDet: inSD, vMeds: inList && topic === 'meds', vChanged: inList && topic === 'changed', vGeneric: inList && topic !== 'meds' && topic !== 'changed' && topic !== 'done' && topic !== 'sources' && !DATED, vSources: inList && topic === 'sources', vDated: inList && DATED, dGroups, dEmpty: dGroups.length === 0,
       tItems, tEmpty: tItems.length === 0, tHasNote: !!tNotes[topic] && (DATED ? dGroups.length > 0 : tItems.length > 0), tNote: tNotes[topic] || '',
@@ -1837,7 +1837,7 @@ class Component extends DCLogic {
       rBandTitle: medTab ? 'Medication list' : 'Details', rBandBg: medTab ? '#ECFDF3' : '#F2F4F7', rBandLine: medTab ? '#079455' : '#475467', rBandColor: medTab ? '#067647' : '#1D2939', rBandBorder: medTab ? '#ABEFC6' : '#D0D5DD',
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
-      medItems, medListNote: T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
+      medItems, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
       togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
       shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => this.setState({ shareOpen: !this.state.shareOpen }), shareItems, shareCount: shareItems.length,
       signedInAs: window.HTT_RECORD ? pname + ' (sandbox patient)' : P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
@@ -1938,15 +1938,19 @@ class Component extends DCLogic {
         const Y = 'background:#FFFAEB;color:#B54708;border-color:#DC6803';
         const items = [nAns ? { act: 'Answer', label: nAns + (nAns === 1 ? ' question to answer' : ' questions to answer'), style: Y, go: () => { this.setState({ revOpen: true, rTab: 'meds', sDet: null, mTab: 'meds', revFilter: 'need' }); if (narrowNow()) showTop('rcol-top'); } } : null,
           nConf ? { act: 'Review', label: nConf + (nConf === 1 ? ' medicine to confirm' : ' medicines to confirm'), style: Y, go: () => {
+            if(this.state.medReviewGuide && this.state.sTopic==='meds' && this.state.rTab==='meds' && !this.state.revOpen && !this.state.sDet){
+              clearTimeout(this._reviewHighlightTimer);
+              document.getElementById('sidecard')?.classList.remove('htt-review-highlight');
+              this.setState({medReviewGuide:false});
+              return;
+            }
             const first=curNames.find(n=>!CONF[n] || CONF[n].status==='unsure' || (CONF[n].status==='yes' && !hasCompleteDose(n)));
-            this.setState({sTopic:'meds',sDet:null,rTab:'meds',revOpen:false,mTab:'meds',medQ:'',medAll:true,confPop:null,editPop:null},()=>{
+            this.setState({sTopic:'meds',sDet:null,rTab:'meds',revOpen:false,mTab:'meds',medQ:'',medAll:true,confPop:null,editPop:null,medReviewGuide:true},()=>{
               const panel=document.getElementById('sidecard');
               if(!panel)return;
               panel.classList.remove('htt-review-highlight');
               void panel.offsetWidth;
               panel.classList.add('htt-review-highlight');
-              const note=panel.querySelector('.htt-med-review-note');
-              if(note){note.classList.add('htt-review-note-active');note.textContent='Select a medicine below to confirm how you take it.';}
               const target=[...panel.querySelectorAll('[data-medication-name]')].find(b=>b.getAttribute('data-medication-name')===first);
               const reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
               const behavior=reduced?'auto':'smooth';
