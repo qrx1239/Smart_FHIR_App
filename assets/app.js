@@ -901,6 +901,8 @@ class Component extends DCLogic {
         : M.segs;
       const medActive = PE && !window.HTT_RECORD ? PE.status === 'active' : M.active;
       const lastSeg = SEGS.filter((g2) => g2[4] !== 'gap').pop();
+      // Review the current product once, including its latest linked dispensing interval.
+      const reviewSeg = window.HTT_RECORD && (M.routineActive ?? M.active) && !M.historyOnly ? SEGS.filter(g => g[4] !== 'gap' && (g[5]?.orderStatus === 'active' || g[4] === 'man' || g[4] === 'pe')).pop() : null;
       const AV = view && view.added;
       const segs = SEGS.map((s) => {
         const [id, a, b, label, kind, d] = s;
@@ -917,13 +919,14 @@ class Component extends DCLogic {
         const near = (x) => selEv && x > rFrom && x - selEv.m >= -2 && x - selEv.m <= 1;
         const tip = (gap ? 'No claims / held · ' + name : name + ' · ' + ((label && pfd(label)) || d.t)) + (window.HTT_RECORD && sourceStatus ? '\nOrder status: '+sourceStatus : '') + '\n' + (window.HTT_RECORD ? disp ? (d.hasSupply?'Estimated supply: '+d.fillStart+' to '+d.fillEnd+' (end exclusive)':'Fill recorded: '+d.fillStart) + '\nDispensing does not confirm use.' : 'Order recorded ' + (d.orderDate || ML(sm)) : ML(sm) + ' – ' + (b ? ML(em) : 'now')) + (d?.orderNote ? '\nTreatment note: '+d.orderNote : '') + (d?.statusReason ? '\nStatus reason: '+d.statusReason : '') + (man ? '\nAdded by hand' : '') + (pe ? '\nUpdated by ' + PE.by + ' · ' + PE.when + '\nOriginal record: ' + origTxt : '') + (gap ? '' : '\n' + confText(name));
         const cst = CONF[name] && !(CONF[name].status === 'yes' && !hasCompleteDose(name)) ? CONF[name].status : null;
-        const needConf = P && !gap && !disp && s === lastSeg && (window.HTT_RECORD ? active && (!cst || cst==='unsure') : ((!cst && medActive && !b) || cst === 'no' || cst === 'unsure'));
-        const dotBg = cst === 'no' ? '#D92D20' : cst === 'unsure' ? '#F79009' : '#fff', dotBorder = cst === 'no' || cst === 'unsure' ? '#fff' : '#067647';
-        return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 14 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', needs patient confirmation' : ''),
-          pick: () => { pick(id)(); if (P && !gap && !disp && (!window.HTT_RECORD || active)) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:disp && !!d.hasSupply, actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
+        const canReview = P && !gap && (window.HTT_RECORD ? s === reviewSeg : !disp);
+        const needConf = window.HTT_RECORD ? canReview && (!cst || cst === 'unsure') : canReview && s === lastSeg && ((!cst && medActive && !b) || cst === 'unsure');
+        const dotBg = '#fff', dotBorder = '#067647';
+        return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, padL: needConf ? 20 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', Needs your review' : ''),
+          pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: width > 8 && !(M.adm && M.adm.length > 1) && displaySig ? (gap ? displaySig : window.HTT_RECORD ? displaySig : pfd(displaySig)) : '', orderCaption: false, caption: window.HTT_RECORD ? displaySig : pfd(displaySig), sourceName:name, sourceId:id, isSupply:disp && !!d.hasSupply, actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
           bg: gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
-          fg: neutral ? '#475569' : active ? '#067647' : '#912018', border: gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (AV ? '\nAdded to view (display only)' : '')));
+          fg: neutral ? '#475569' : active ? '#067647' : '#912018', border: gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (needConf ? '\nNeeds your review' : '') + (AV ? '\nAdded to view (display only)' : '')));
       }).filter(Boolean);
       // Source orders remain discrete dated markers. Show a single caption per row,
       // with the reconciled regimen clearly identified rather than overwriting past orders.
