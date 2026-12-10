@@ -747,7 +747,7 @@ class Component extends DCLogic {
         hasAlso: also.length > 0, also: T('Also in: ', 'Also under: ') + also.join(', ') };
     };
     const PLAB = { egfr: 'Kidney function (eGFR)', a1c: 'Blood sugar (A1c)', bnp: 'Heart strain (BNP)', lvef: 'Heart pumping (Echo LVEF)', ldl: 'Cholesterol (LDL)', k: 'Potassium', crp: 'Inflammation (CRP)', phq: 'Depression score (PHQ-9)', alt: 'Liver (ALT)', psa: 'PSA', testo: 'Testosterone', cap: 'Calcium', plt: 'Platelets', anc: 'Infection-fighting cells (ANC)', mspike: 'Myeloma protein (M-spike)', hgb: 'Hemoglobin', cr: 'Creatinine' };
-    const blankRow = { axRec: false, isAxis: false, isGrp: false, isSec: false, isRecSec: false, isLine: true, isLab: false, hasSub: false, hasTags: false, tags: [], badge: { show: false }, hasRel: false, showGroupingInfo:false, showRelBadge:false, showRelDetails:false, canHide: false, segs: [], ticks: [], dots: [], refLines: [], encLines: [], pts: '', bg: 'transparent', h: 40, color: '#101828', sub: '', subColor: '#475467', domId: '', ring: 'none', lblBg: 'transparent', lblBorder: '3px solid transparent', isOutside: false, canRemoveView: false, pop: { show: false }, cpop: { show: false }, epop: { show: false }, subEdit: false, subPlain: true };
+    const blankRow = { axRec: false, isAxis: false, isGrp: false, isSec: false, isRecSec: false, isEventSec: false, isLine: true, isLab: false, hasSub: false, hasTags: false, tags: [], badge: { show: false }, hasRel: false, showGroupingInfo:false, showRelBadge:false, showRelDetails:false, canHide: false, segs: [], ticks: [], dots: [], refLines: [], encLines: [], pts: '', bg: 'transparent', h: 40, color: '#101828', sub: '', subColor: '#475467', domId: '', ring: 'none', lblBg: 'transparent', lblBorder: '3px solid transparent', isOutside: false, canRemoveView: false, pop: { show: false }, cpop: { show: false }, epop: { show: false }, subEdit: false, subPlain: true };
     const R = (o) => { const r = Object.assign({}, blankRow, o); if (r.ptEncSub) { r.hasSub = true; r.sub = P ? 'Hospital, ER & urgent care' : 'Inpatient, ED & urgent care'; if (!P) r.label = 'Encounters'; r.subColor = r.subColor || '#475467'; } r.notAxRec = !r.axRec; r.notLab = !r.isLab; r.compactName = !!(r.isLab || r.isStudy); r.notCompactName = !r.compactName; r.labLabelClass = r.isLab ? 'compact-lab' : r.isStudy ? 'compact-study' : ''; r.axBox = r.axRec ? 'margin: 0 16px; padding: 6px 0 6px; border-top: 1px solid #F2F4F7; border-bottom: 2px solid #475467' : 'padding: 6px 16px 0; border-top: 1px solid #F2F4F7'; return r; };
     const dotBase = (id, left, size, bg, tip, extra) => Object.assign({ rot: '0deg', left, top: 20 - size / 2 - 2, size, ml: -(size / 2) - 2, bg, border: '2px solid #fff', radius: '50%', op: 1, txt: '', showVal: false, valTop: 0, tipTop: 20 - size / 2 - 4, pick: pick(id) }, hover(id, left, tip), extra || {});
 
@@ -1078,8 +1078,17 @@ class Component extends DCLogic {
       const canHide = custOn;
       const hideFn = (ref) => () => { const current=this.state.hidden[pid] || {}; this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:[...new Set((current[s.key]||[]).concat(ref))]}))}); };
       const removable=(ref,label)=>({canRemoveView:true,removeView:hideFn(ref),removeAria:'Remove '+label+' from this view',canHide:false});
-      const rows = [R({ isAxis: true, isLine: false, label: 'Timeline', axRec: false }), encRow(s.key, ['hosp', 'er', 'uc'], true)];
-      if (s.dx.length || (window.HTT_RECORD && !s.custom && !s.unassigned)) rows.push(dxRow(s));
+      const eventRow = row => Object.assign({}, row, {
+        bg:'#EDF2F9', lblBg:'#EDF2F9', lblBorder:'4px solid #54749E', color:'#34475C', h:48,
+        dots:(row.dots||[]).map(d=>{
+          const size=Math.max(14,d.size+4);
+          return {...d,size,top:24-size/2,ml:-size/2,tipTop:22-size/2,
+            ...(row.ptEncSub ? {radius:'5px',txt:'+',op:d.op<1?Math.max(d.op,0.5):1} : {})};
+        })
+      });
+      const eventRows=[R({isEventSec:true,isLine:false,label:'Key health events'}),eventRow(encRow(s.key,['hosp','er','uc'],true))];
+      if (s.dx.length || (window.HTT_RECORD && !s.custom && !s.unassigned)) eventRows.push(eventRow(dxRow(s)));
+      const rows = [R({ isAxis: true, isLine: false, label: 'Timeline', axRec: false })];
       const ownImg = (s.img || []).map((x) => x[0]);
       const imgIds = IMGORDER.slice();
       const imgOnT = (t) => !!(st.imgOn[pid] || {})[s.key + '|' + t];
@@ -1164,7 +1173,7 @@ class Component extends DCLogic {
       const buildSel = presentKeys.filter((k) => hid.indexOf(k) < 0).concat(studyRefs).concat(['enc:hosp', 'enc:er', 'enc:uc']).concat(reps.length ? ['rep:all'] : []).filter((k, i, a) => a.indexOf(k) === i);
       // Keep date axis first; medication rows and their add control precede other records.
       const medStart=rows.findIndex(r=>r.isSec);
-      const orderedRows=medStart>=0 ? [rows[0],...rows.slice(medStart),{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1,medStart)] : [rows[0],{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1)];
+      const orderedRows=medStart>=0 ? [rows[0],...eventRows,...rows.slice(medStart),{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1,medStart)] : [rows[0],...eventRows,{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1)];
       const ungroupedDisplayRows=orderedRows.map(r=>{
         // Preserve condition-specific grouping information in existing hover and detail actions.
         if (!r.relType) return r;
