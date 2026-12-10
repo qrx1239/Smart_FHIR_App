@@ -977,7 +977,7 @@ class Component extends DCLogic {
       const canHide = custOn;
       const hideFn = (ref) => () => { const current=this.state.hidden[pid] || {}; this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:[...new Set((current[s.key]||[]).concat(ref))]}))}); };
       const removable=(ref,label)=>({canRemoveView:true,removeView:hideFn(ref),removeAria:'Remove '+label+' from this view',canHide:false});
-      const rows = [R({ isAxis: true, isLine: false, label: 'Health records', axRec: true }), encRow(s.key, ['hosp', 'er', 'uc'], true)];
+      const rows = [R({ isAxis: true, isLine: false, label: 'Timeline', axRec: false }), encRow(s.key, ['hosp', 'er', 'uc'], true)];
       if (s.dx.length) rows.push(dxRow(s));
       const ownImg = (s.img || []).map((x) => x[0]);
       const imgIds = IMGORDER.slice();
@@ -1061,7 +1061,10 @@ class Component extends DCLogic {
       const addOpts = [{ v: '', label: 'Choose an item…' }].concat(allKeys.filter((k) => k.indexOf('cond:') !== 0 && presentKeys.indexOf(k) < 0).map((k) => ({ v: k, label: (k.indexOf('med:') === 0 ? 'Med: ' : k.indexOf('lab:') === 0 ? 'Result: ' : 'Imaging: ') + itemLabel(k) })));
       const hiddenList = hid.map((ref) => ({ label: ref === 'img:row' ? 'Imaging' : ref.indexOf('imgt:') === 0 ? ref.slice(5) : ref === 'rep:row' ? 'Patient contributions' : itemLabel(ref), restore: () => this.setState({ hidden: setPid('hidden', Object.assign({}, hiddenAll, { [s.key]: hid.filter((x) => x !== ref) })) }) }));
       const buildSel = presentKeys.filter((k) => hid.indexOf(k) < 0).concat(studyRefs).concat(['enc:hosp', 'enc:er', 'enc:uc']).concat(reps.length ? ['rep:all'] : []).filter((k, i, a) => a.indexOf(k) === i);
-      const displayRows=rows.map(r=>{
+      // Keep date axis first; medication rows and their add control precede other records.
+      const medStart=rows.findIndex(r=>r.isSec);
+      const orderedRows=medStart>=0 ? [rows[0],...rows.slice(medStart),{isMedicationEnd:true},R({isRecSec:true,isLine:false,label:'Health records'}),...rows.slice(1,medStart)] : [rows[0],{isMedicationEnd:true},...rows.slice(1)];
+      const displayRows=orderedRows.map(r=>{
         // Replace visible suggested-association badges with one inline control.
         // Keep documented/other relationship badges and 'also under' details in customization.
         const showGroupingInfo=!!(r.isMedSuggestion || r.isSuggestedTest || (custOn && r.hasRel && r.relType==='sug'));
