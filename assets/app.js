@@ -842,6 +842,13 @@ class Component extends DCLogic {
     // Display only: retain original medication identity and source orders.
     const medicineParts = name => {
       const clean = name.replace(/^\s*\d+(?:[.,]\d+)?\s*(?:hr|hours?|days?|weeks?)\b\s*/i,'').trim();
+      // Recognize the two ingredients explicitly, retaining both strengths and their order.
+      const combo = clean.match(/^(sacubitril|valsartan)(?:\s+(\d+(?:\.\d+)?\s*mg))?\s*(?:\/|and|with|\+)\s*(sacubitril|valsartan)\s+(\d+(?:\.\d+)?\s*mg)(?:\s*\/\s*(\d+(?:\.\d+)?\s*mg))?\s*((?:oral\s+)?tablets?(?:\s*\[[^\]]+\])?)?$/i);
+      if (combo && combo[1].toLowerCase() !== combo[3].toLowerCase() && Boolean(combo[2]) !== Boolean(combo[5])) {
+        const first = combo[1].toLowerCase(), second = combo[3].toLowerCase();
+        const firstDose = combo[2] || combo[4], secondDose = combo[2] ? combo[4] : combo[5];
+        return {name:first.charAt(0).toUpperCase()+first.slice(1)+'/'+second,strength:firstDose+' / '+secondDose,formulation:combo[6] || ''};
+      }
       const strength = clean.match(/\b\d+(?:\.\d+)?\s*(?:mg|mcg|µg|ug|g|units?|iu|meq|mmol)\b|\b\d+(?:\.\d+)?\s*%/i);
       if (!strength || strength.index < 1) return {name, strength:'', formulation:''};
       const prefix=clean.slice(0,strength.index).trim();
