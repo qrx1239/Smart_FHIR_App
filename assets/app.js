@@ -870,7 +870,7 @@ class Component extends DCLogic {
       const sig=String(raw||'').trim();
       if(!sig || /^Directions not supplied$/i.test(sig)) return product.strength ? product.strength.replace(/\bMG\b/gi,'mg')+' · Directions not recorded' : 'Directions not recorded';
       const plainStrength=String(product.strength||'').replace(/\bMG\b/gi,'mg').replace(/\bMCG\b/gi,'mcg').replace(/\bML\b/gi,'mL').replace(/\s*\/\s*/g,'/');
-      const simple=sig.match(/^(?:Take\s+)?(\d+(?:\.\d+)?|one|two|half|1\/2)\s*(?:tablets?|capsules?)\s+(daily|once daily|once a day|twice daily|twice a day|three times daily|once weekly|once a week|weekly|every \d+ days?)\.?$/i);
+      const simple=sig.match(/^(?:Take\s+)?(\d+(?:\.\d+)?|one|two|half|1\/2)\s*(?:a\s+)?(?:tablets?|capsules?)\s+(daily|once daily|once a day|twice daily|twice a day|three times daily|once weekly|once a week|weekly|every \d+ days?)\.?$/i);
       if(simple){
         const q=({one:1,two:2,half:0.5,'1/2':0.5})[simple[1].toLowerCase()] ?? Number(simple[1]);
         const freq=simple[2].toLowerCase();
