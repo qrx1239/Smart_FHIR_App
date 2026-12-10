@@ -1633,7 +1633,7 @@ class Component extends DCLogic {
             else if(h.kind==='status'||h.kind==='verification')milestones.push(date+': The recorded condition status changed: '+e.detail.replace(' → ',' to ')+'.');
           }
         }
-        section('Where your journey began','◷','#54749E',milestones.length?milestones.slice(0,8):['No dated condition milestones are available in your records.']);
+        section('Where your journey began','◷','#54749E',milestones.length?milestones.slice(0,5):['No dated condition milestones are available in your records.']);
         const events=[];
         for(const n of MEDORDER.filter(n=>MEDS[n].links.some(l=>l.key===c.key))){
           const M=MEDS[n], link=M.links.find(l=>l.key===c.key), product=medicineParts(n);
@@ -1645,33 +1645,52 @@ class Component extends DCLogic {
             const key=directions+'|'+r.status;
             if(key===previous)continue;
             previous=key;
-            const action=r.status==='stopped'?'A prescription was marked stopped for ':r.status==='cancelled'?'A prescription was marked cancelled for ':'A prescription was recorded for ';
-            events.push({when:r.authoredOn||'',body:whenText(r.authoredOn)+': '+action+product.name+' ('+directions+').'+(link.rel==='sug'?' This medicine may relate to this condition; the link is not documented.':'')});
+            const action=r.status==='stopped'?'A prescription was marked stopped for ':r.status==='cancelled'?'A prescription was marked cancelled for ':'Your records show a prescription for ';
+            events.push({when:r.authoredOn||'',body:whenText(r.authoredOn)+': '+action+product.name+' ('+directions+').'+(link.rel==='sug'?' (Possible connection.)':'')});
           }
           const PE0=(st.pedit[pid]||{})[n];if(PE0)events.push({when:'9999',body:'You reported '+product.name+': '+(PE0.status==='stopped'?'not taking':PE0.dose||'directions not supplied')+'.'});
         }
         events.sort((a,b)=>a.when.localeCompare(b.when));
-        section('How your treatment changed','✚','#067647',events.length?events.slice(-8).map(e=>e.body):['No related prescriptions were returned.']);
+        section('How your treatment changed','✚','#067647',events.length?events.slice(-5).map(e=>e.body):['No related prescriptions were returned.']);
         const keys=[...new Set([...(c.docLabs||[]),...(c.suggestedLabKeys||[]),...(PT.rel[c.key]||[])])];
-        const priority={kidney:/egfr|kidney function|creatinine|albumin/i,heart:/ejection|lvef|bnp/i,diabetes:/a1c|glucose/i,lipids:/ldl|cholesterol|triglyceride/i,bp:/blood pressure|systolic|diastolic/i,coronary:/ldl|cholesterol|ejection/i,other:/$^/}[kind];
-        const labs=keys.map(k=>LABS.find(l=>l.key===k)).filter(l=>l&&l.vals?.length).sort((a,b)=>Number(priority.test(b.name))-Number(priority.test(a.name)));
-        const trends=[];
-        for(const L of labs.slice(0,4)){
+        // Use recognized test concepts, not arbitrary result direction, for patient education.
+        const rules=[
+          {codes:['33914-3','48642-3','48643-1','62238-1','98979-8','98980-6','77147-7'],label:'Kidney filtering ability (eGFR)',explain:'This estimates how well your kidneys filter blood.',direction:1,kinds:['kidney','diabetes','heart']},
+          {codes:['14959-1','9318-7'],label:'Protein in your urine',explain:'Less albumin in urine can be an encouraging sign for kidney health.',direction:-1,kinds:['kidney','diabetes']},
+          {codes:['10230-1','8807-0','33878-0'],label:'Heart pumping ability',explain:'This is the percentage of blood pumped out with each beat.',direction:0,kinds:['heart','coronary']},
+          {codes:['30934-4','33762-6','71425-3'],label:'Heart strain marker',explain:'This blood test can help your care team assess strain on your heart.',direction:0,kinds:['heart']},
+          {codes:['4548-4','17856-6','59261-8'],label:'Average blood sugar (A1c)',explain:'A1c reflects your average blood sugar over about three months. Your personal goal may differ.',direction:0,kinds:['diabetes']},
+          {codes:['2089-1','18262-6','13457-7','43396-1'],label:'LDL cholesterol',explain:'Lower LDL can help reduce the risk of artery disease.',direction:-1,kinds:['lipids','coronary']},
+          {codes:['8480-6'],label:'Blood pressure (top number)',explain:'Your care team can help you understand your personal blood pressure goal.',direction:0,kinds:['bp']},
+          {codes:['8462-4'],label:'Blood pressure (bottom number)',explain:'Your care team can help you understand your personal blood pressure goal.',direction:0,kinds:['bp']}
+        ];
+        const ruleFor=L=>rules.find(r=>r.kinds.includes(kind)&&(L.concept?.coding||[]).some(c=>/^https?:\/\/loinc\.org\/?$/.test(c.system||'')&&r.codes.includes(c.code)));
+        const labs=keys.map(k=>LABS.find(l=>l.key===k)).filter(l=>l&&l.vals?.length);
+        const primary=labs.filter(l=>ruleFor(l)).sort((a,b)=>rules.indexOf(ruleFor(a))-rules.indexOf(ruleFor(b))).slice(0,2);
+        const featured=primary.length?primary:labs.slice(0,2);
+        const trends=[], comparisons=[];
+        for(const L of featured){
           const values=L.vals.filter(v=>Number.isFinite(v[2])).slice().sort((a,b)=>MI(a[0],a[1])-MI(b[0],b[1]));
           if(!values.length)continue;
-          const first=values[0],last=values[values.length-1],date=v=>ML(MI(v[0],v[1])),value=v=>v[2]+(L.unit&&L.unit!=='Not supplied'?' '+L.unit:'');
+          const first=values[0],last=values[values.length-1],date=v=>ML(MI(v[0],v[1])),rule=ruleFor(L);
           const sameMonth=MI(first[0],first[1])===MI(last[0],last[1]);
-          let line=L.name+': '+(sameMonth?'Recorded '+value(last)+' in '+date(last)+'.':value(first)+' in '+date(first)+' and '+value(last)+' in '+date(last)+'. The latest value is '+(last[2]>first[2]?'higher':last[2]<first[2]?'lower':'the same')+'.');
-          if(/egfr/i.test(L.name))line+=' eGFR estimates how well your kidneys filter blood.';
-          if(/ejection|lvef/i.test(L.name))line+=' This measures how much blood your heart pumps out with each beat.';
-          if(!sameMonth&&values.length>2){const middle=values.slice(1,-1);const extreme=middle.reduce((a,b)=>Math.abs(b[2]-first[2])>Math.abs(a[2]-first[2])?b:a);if(extreme[2]<Math.min(first[2],last[2])||extreme[2]>Math.max(first[2],last[2]))line+=' An intermediate result was '+value(extreme)+' in '+date(extreme)+'.';}
-          if(!(c.docLabs||[]).includes(L.key))line+=' Shown for comparison; the record does not explicitly link this test to the condition.';
-          trends.push(line);
+          const worst=rule?.direction===1?values.reduce((a,b)=>b[2]<a[2]?b:a):rule?.direction===-1?values.reduce((a,b)=>b[2]>a[2]?b:a):null;
+          let line;
+          if(sameMonth)line='Your records include a result from '+date(last)+'.';
+          else if(rule?.direction===1&&last[2]<first[2])line='Your kidneys filtered less well at the latest test than at the first test.'+(worst&&worst[2]<last[2]?' The latest result is higher than the lowest recorded result.':'');
+          else if(rule?.direction===1&&last[2]>first[2])line='Your latest kidney filtering result is higher than your first recorded result.';
+          else if(rule?.direction===-1&&last[2]<first[2])line='Your latest result is lower than your first recorded result. This can be an encouraging change.';
+          else if(rule?.direction===-1&&last[2]>first[2])line='Your latest result is higher than your first recorded result. Ask your care team what this means for you.';
+          else line='Your latest result is '+(last[2]>first[2]?'higher than':last[2]<first[2]?'lower than':'the same as')+' your first recorded result.';
+          const points=sameMonth?[last]:[first,...(worst&&worst!==first&&worst!==last&&MI(worst[0],worst[1])!==MI(first[0],first[1])&&MI(worst[0],worst[1])!==MI(last[0],last[1])?[worst]:[]),last];
+          comparisons.push({label:rule?.label||L.name,meaning:line,explain:rule?.explain||'Ask your care team what this result means for you.',points:points.map(v=>({date:date(v),value:String(v[2])})),unit:L.unit&&L.unit!=='Not supplied'?L.unit.replace('{1.73_m2}','1.73 m²'):'',suggested:!(c.docLabs||[]).includes(L.key)});
         }
+        const remaining=labs.filter(l=>!featured.includes(l)).map(l=>l.name).slice(0,4);
+        if(remaining.length)trends.push('Other tests in your records include '+remaining.join(', ')+'. You can explore these on your timeline.');
         const visits=ACUTE.filter(e=>e.rel?.[c.key]?.[0]==='doc');
         for(const e of visits.slice(-3))trends.push(ML(e.m)+': '+ENC[e.type][0]+' linked to this condition in your records: '+e.name+'.');
-        section('How your health has changed','↗','#54749E',trends.length?trends:['No related dated test results or visits were returned.']);
-        section('Connections worth exploring','✧','#B54708',[education[1]]);
+        section('How your health has changed','↗','#54749E',trends.length?trends:comparisons.length?[]:['No related dated test results or visits were returned.']); sections[sections.length-1].comparisons=comparisons;
+        const firstDated=events.find(e=>e.when && e.when!=='9999'); section('Connections worth exploring','✧','#B54708',[education[1],...(firstDated?['Look at your timeline around '+whenText(firstDated.when)+' to see how your test results changed around a recorded prescription.']:[])]);
         section('Looking ahead','✓','#067647',[education[2],'Bring your questions and timeline to your healthcare provider.']);
         return {sections,intro:education[0],lines:[],teaser:education[0],head:c.summary,rows:[],checks:[]};
       }
