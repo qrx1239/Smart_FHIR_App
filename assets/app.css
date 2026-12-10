@@ -46,7 +46,7 @@ button{font-family:inherit}
 .condition-view-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .condition-view-buttons button:not(.linkbtn),.condition-chooser-actions button{font:inherit;font-size:13px;font-weight:600;min-height:40px;padding:8px 12px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#344054;cursor:pointer}
 .condition-view-buttons button[aria-pressed="true"]{background:#475569;color:#fff;border-color:#475569}
-.condition-view-buttons button[aria-pressed="false"]{background:#CBD5E1;color:#334155;border-color:#CBD5E1}
+.condition-view-buttons button[aria-pressed="false"]{background:#F1F5F9;color:#334155;border-color:#E2E8F0}
 .condition-view-buttons .linkbtn{font-size:13px;min-height:40px}
 .condition-view-note{font-size:12px;color:#475467;line-height:1.5;margin:9px 0}
 .condition-chooser{border:1px solid #d0d5dd;border-radius:12px;padding:14px;background:#f9fafb;display:flex;flex-direction:column;gap:12px}
