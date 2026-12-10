@@ -208,3 +208,10 @@ button{font-family:inherit}
 
 /* Keep the patient identity and timeline introduction readable on narrow screens. */
 @media (max-width: 760px){.htt-patient-timeline-heading{flex-direction:column;align-items:stretch!important;gap:10px!important}.htt-timeline-intro{flex:0 1 auto!important;border-left:0!important;border-top:1px solid #D0D5DD;padding-left:0!important;padding-top:10px}}
+
+/* Explicit visual feedback for the medication review shortcut. */
+#sidecard.htt-review-highlight{outline:3px solid #EAAA08;outline-offset:3px;animation:htt-review-glow 2.2s ease-out}
+@keyframes htt-review-glow{0%,25%{box-shadow:0 0 0 7px rgba(234,170,8,.22)}100%{box-shadow:0 0 0 0 rgba(234,170,8,0)}}
+.htt-med-review-note.htt-review-note-active{background:#FFF6E6;border:1px solid #F5D9A8;border-radius:8px;padding:10px;color:#B54708!important;font-weight:600}
+#sidecard .medication-card-button:focus-visible{outline:2px solid #B54708;outline-offset:-2px;border-radius:8px}
+@media(prefers-reduced-motion:reduce){#sidecard.htt-review-highlight{animation:none}}
