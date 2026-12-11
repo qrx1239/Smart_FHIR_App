@@ -271,3 +271,6 @@ button{font-family:inherit}
 
 /* Explicit card margins provide separation independent of flex gap support. */
 .tblmin{gap:0!important;padding:12px!important;background:#E8EDF4!important}.htt-timeline-card{margin-bottom:64px!important;flex-shrink:0;outline:1px solid #AABBCD;box-shadow:0 3px 9px rgba(23,53,80,.13)!important}.htt-timeline-card:last-child{margin-bottom:0!important}.htt-contribution-form{scroll-margin-block:24px}
+
+/* Visit legend must match the hospital marker even if an older inline style is cached. */
+[data-legend-kind=visit]{width:15px!important;height:15px!important;background:#B42318!important;border:1px solid #fff!important;border-radius:4px!important;color:#fff!important;font-size:12px!important;font-weight:800!important;line-height:1!important;transform:none!important}
