@@ -846,16 +846,17 @@ class Component extends DCLogic {
         const mm = MI(y, m), left = pos(mm), id = 'lab-' + k + '-' + i, cy = yOf(v);
         const hasLow=Number.isFinite(l.lo),hasHigh=Number.isFinite(l.hi);
         const rangeFlag=hasLow&&v<l.lo?'low':hasHigh&&v>l.hi?'high':(hasLow||hasHigh)?'normal':'unknown';
-        const resultFlag=recordedFlag==='high'||recordedFlag==='low'||recordedFlag==='normal'?recordedFlag:rangeFlag;
+        const assessment=window.HTT_CLINICAL_REFERENCE.classify(l,v,recordedFlag,Number.isInteger(PT.birthYear)?y-PT.birthYear-1:NaN);
+        const resultFlag=assessment.flag;
         const fl=resultFlag==='high'?' H':resultFlag==='low'?' L':'';
         const resultStatus={high:'Above reference range',low:'Below reference range',normal:'Within reference range',unknown:'Range unavailable'}[resultFlag];
         const resultColor={high:'#B42318',low:'#1849A9',normal:'#667085',unknown:'#FFFFFF'}[resultFlag];
         const near = changes.filter((c) => Math.abs(c.m - mm) <= 1).map((c) => ['Med change nearby', c.txt]);
         const enc = ACUTE.filter((e) => Math.abs(e.m - mm) <= 1).map((e) => ['Visit nearby', ENC[e.type][0] + ': ' + e.name + ' · ' + ML(e.m)]);
         putDet(id, { t: l.name + ' · ' + v + ' ' + l.unit, c: resultFlag==='unknown'?'#667085':resultColor,
-          l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', (l.ref || 'Not supplied') + ' (' + l.unit + ')'], ['Status', resultStatus], ['Interpretation basis', recordedFlag && recordedFlag!=='unknown' ? 'Recorded interpretation' : rangeFlag!=='unknown' ? 'Recorded numeric reference limit(s)' : 'No usable reference information'], ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
+          l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', (l.ref || 'Not supplied') + ' (' + l.unit + ')'], ['Status', resultStatus], ['Interpretation basis', assessment.basis], ... (assessment.reference ? [['General reference',assessment.reference+' '+l.unit],['Reference source',assessment.source],['Reference URL',assessment.url]] : []), ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
           n: near.length || enc.length ? T('Nearby items (±1 month) shown for timing only.', 'Things that happened around the same time are listed. That doesn’t mean one caused the other.') : '' }, 'lab:' + k);
-        return Object.assign(dotBase(id, left, 14, resultColor, l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + resultStatus + (l.ref && l.ref!=='Not supplied' ? ' ('+l.ref+')' : '')),
+        return Object.assign(dotBase(id, left, 14, resultColor, l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + resultStatus + (assessment.reference ? ' (general adult reference: '+assessment.reference+' '+l.unit+'; not laboratory-supplied)' : l.ref && l.ref!=='Not supplied' ? ' ('+l.ref+')' : '')),
           { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, radius:resultFlag==='high'||resultFlag==='low'?'1px':'50%', rot:resultFlag==='high'?'45deg':'0deg', border:resultFlag==='unknown'?'1.5px solid #667085':'1.5px solid #fff' });
       });
       const summaryId = 'lab-summary:' + ctx + ':' + k;
