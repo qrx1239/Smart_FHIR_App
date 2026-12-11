@@ -58,7 +58,7 @@ class Component extends DCLogic {
     const target = reasonOpened ? reason : prompt;
     target.scrollIntoView({behavior:'auto',block:reasonOpened?'nearest':'start',inline:'nearest'});
   }
-  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false, addToHistory:false, listCondition:'', listStatus:'', listStop:'' }; }
+  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', strengthMode:'', medicineProduct:null, medicationCoding:null, qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false, addToHistory:false, listCondition:'', listStatus:'', listStop:'' }; }
 
   buildData() {
     if (window.HTT_RECORD) return { dol: window.HTT_RECORD.patientData };
@@ -1443,16 +1443,31 @@ class Component extends DCLogic {
     ]);
 
     // forms
-    const setF = (k, chk) => (e) => this.setState({ f: Object.assign({}, this.state.f, { [k]: chk ? e.target.checked : e.target.value }), fErr: '' });
+    const setF = (k, chk) => (e) => this.setState({ f: Object.assign({}, this.state.f, k === 'name' ? {medicineProduct:null,strength:'',strengthMode:'',medicationCoding:null} : {}, { [k]: chk ? e.target.checked : e.target.value }), fErr: '' });
     const f = st.f, secKey = formFor;
     const inSec = secKey ? MEDORDER.filter((n) => MEDS[n].links.some((l) => l.key === secKey)) : [];
     const linkOpts = [{ v: '', label: 'No, it’s not in the claims (enter it by hand)' }].concat(MEDORDER.filter((n) => inSec.indexOf(n) < 0).map((n) => ({ v: n, label: 'Yes: ' + n + (MEDS[n].links.length ? ' (now under ' + MEDS[n].links.map((l) => condName(l.key)).join(', ') + ')' : '') })));
     const stopOpts = [{ v: '', label: 'Choose a medicine' }].concat(inSec.map((n) => ({ v: n, label: n })));
+    const medicineDetails = F => {
+      const entry = window.HTT_DOSE_ENTRY;
+      const quantity = entry.amount(F.qty), unit = F.unit === 'Other' ? F.customUnit.trim() : F.unit;
+      const frequency = F.frequency === 'Other' ? F.customFrequency.trim() : F.frequency;
+      const quantityValid = !!quantity && !entry.validate({amount:quantity, unit:'tablet', frequency:'once a day', status:'active'});
+      const incomplete = !F.strength.trim() || !quantityValid || !unit || (!frequency && !F.prn);
+      const error = F.qty.trim() && !quantityValid ? 'Enter a quantity greater than zero, such as 1, 0.5, or 1/2.'
+        : !F.unknownInstructions && incomplete ? 'Complete the highlighted medicine fields, or select that you are not sure of the instructions.' : '';
+      // Product strength is kept explicitly separate from the reported amount taken.
+      const dose = [quantityValid && unit ? quantity + ' ' + unit : '', frequency, F.prn ? 'as needed' : '',
+        F.strength.trim() ? 'Strength and form: ' + F.strength.trim() : '', F.unknownInstructions ? 'Instructions incomplete — needs review' : ''].filter(Boolean).join(' · ');
+      return {error, dose, quantityValid};
+    };
     const saveMed = () => {
       const F = this.state.f;
       if (!F.link && !F.name.trim()) { this.setState({ fErr: 'Add the med name, or pick one that’s already in the claims.' }); return; }
       if (!F.link && F.start && F.stop && F.stop < F.start) { this.setState({ fErr: 'The stop date is before the start date.' }); return; }
-      const a = { id: 'add' + Date.now(), sec: secKey, link: F.link, name: F.name.trim(), dose: F.dose.trim(), source: F.source, start: F.start, stop: F.stop, off: !!F.off, note: F.note.trim(), by: byLabel, at: stamp() };
+      const details = medicineDetails(F);
+      if (!F.link && details.error) { this.setState({fErr:details.error}); return; }
+      const a = { id: 'add' + Date.now(), sec: secKey, link: F.link, name: F.name.trim(), dose: F.link ? F.dose.trim() : details.dose, strength:F.strength.trim(), medicationCoding:F.medicationCoding, source: F.source, start: F.start, stop: F.stop, off: !!F.off, note: F.note.trim(), by: byLabel, at: stamp() };
       this.setState({ added: setPid('added', added.concat([a])), formFor: null, picked: a.link ? null : a.id });
     };
     const savePat = () => {
@@ -1463,14 +1478,12 @@ class Component extends DCLogic {
       if (!F.name.trim() && F.kind !== 'Why I stopped') { this.setState({ fErr: 'Tell us what you’re adding.' }); return; }
       const at = parseM(F.start), id = 'pt' + Date.now();
       if (!at) { this.setState({fErr:'Choose an approximate or exact date.'}); return; }
-      const quantityValid = /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(F.qty.trim()) && Number(F.qty)>0;
-      const unit = F.unit==='Other' ? F.customUnit.trim() : F.unit;
-      const frequency = F.frequency==='Other' ? F.customFrequency.trim() : F.frequency;
-      if(isMed && !F.unknownInstructions && (!F.strength.trim() || !quantityValid || !unit || (!frequency && !F.prn))) { this.setState({fErr:'Complete the highlighted medicine fields, or select that you do not know the instructions.'}); return; }
-      const reportedDose = [F.strength.trim(), quantityValid && unit ? F.qty.trim()+' '+unit : '', frequency, F.prn?'as needed':'', F.unknownInstructions?'Instructions incomplete — needs review':''].filter(Boolean).join(' · ');
+      const details = medicineDetails(F);
+      if (isMed && details.error) { this.setState({fErr:details.error}); return; }
+      const reportedDose = details.dose;
 
       let newAdded = added, newReports = reports, ref, title;
-      if (isMed) { newAdded = added.concat([{ id, sec: targetCondition, link: '', name: F.name.trim(), dose: reportedDose, source: F.kind === 'Samples' ? 'Samples' : sidebarEntry ? 'Patient-reported medication' : 'Patient says they take it', start: F.start, stop: sidebarEntry&&F.listStatus==='stopped'?F.listStop:'', ...(sidebarEntry?{listStatus:F.listStatus}:{}), off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx, addToHistory: sidebarEntry||!!F.addToHistory }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
+      if (isMed) { newAdded = added.concat([{ id, sec: targetCondition, link: '', name: F.name.trim(), dose: reportedDose, strength:F.strength.trim(), medicationCoding:F.medicationCoding, source: F.kind === 'Samples' ? 'Samples' : sidebarEntry ? 'Patient-reported medication' : 'Patient says they take it', start: F.start, stop: sidebarEntry&&F.listStatus==='stopped'?F.listStop:'', ...(sidebarEntry?{listStatus:F.listStatus}:{}), off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx, addToHistory: sidebarEntry||!!F.addToHistory }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
       else { const text = F.kind === 'Why I stopped' ? 'Stopped ' + F.stopMed + ': ' + (F.name.trim() || F.note.trim() || 'no reason given') : F.name.trim() + (F.note.trim() ? '. ' + F.note.trim() : '');
         newReports = reports.concat([{ id, sec: secKey, at, kind: F.kind, text, approx: !!F.approx, when, rm: id }]); ref = F.kind === 'Why I stopped' ? 'med:' + F.stopMed : 'rep:' + id; title = 'Patient added: ' + F.kind.toLowerCase(); }
       const h = { who: 'Patient', when, act: 'comment', text: F.kind + ': ' + (F.name.trim() || F.stopMed) + (F.note.trim() ? ' · ' + F.note.trim() : '') + (F.approx ? ' (date approximate)' : '') };
@@ -2143,6 +2156,9 @@ class Component extends DCLogic {
       histSearchLbl: T('Search current and stopped medicines', 'Search your medicines'),
       histNote: T('Shows the medicine in this table only, for comparison. Its source, indication, dates, and review status stay the same. “Added to view” doesn’t mean it’s wrong, off-label, new, or patient-reported.', 'This only changes what this card shows. It doesn’t change your medical record.'),
       byLabel, f, fManual: !f.link, fErr: st.fErr, hasErr: !!st.fErr, linkOpts, stopOpts,
+      medicationFormKey:pid+'|'+formFor+'|'+f.kind,
+      onMedicationUpdate:patch=>this.setState({f:Object.assign({},this.state.f,patch),fErr:''}),
+      fNonMedKind:f.kind !== 'Missing medicine' && f.kind !== 'Samples',
       contributionNameSuggestions: (() => {
         const medicines = ['Ozempic (semaglutide)','Wegovy (semaglutide)','Mounjaro (tirzepatide)','Zepbound (tirzepatide)','Trulicity (dulaglutide)','Jardiance (empagliflozin)','Farxiga (dapagliflozin)','Metformin','Lisinopril','Losartan','Amlodipine','Atorvastatin','Rosuvastatin','Gabapentin','Levothyroxine','Ibuprofen','Acetaminophen','Aspirin','Omeprazole','Pantoprazole','Furosemide','Hydrochlorothiazide','Insulin glargine','Albuterol','Prednisone','Amoxicillin','Vitamin D','Turmeric'];
         const lists = {
@@ -2158,7 +2174,7 @@ class Component extends DCLogic {
       contributionRequired: {
         name:!f.name.trim(), start:!f.start, stopMed:!f.stopMed,
         strength:!f.unknownInstructions&&!f.strength.trim(),
-        qty:!f.unknownInstructions&&!(Number(f.qty)>0),
+        qty:!f.unknownInstructions&&!medicineDetails(f).quantityValid,
         unit:!f.unknownInstructions&&!f.unit,
         customUnit:!f.unknownInstructions&&f.unit==='Other'&&!f.customUnit.trim(),
         frequency:!f.unknownInstructions&&!f.frequency&&!f.prn,
@@ -2247,3 +2263,4 @@ class Component extends DCLogic {
 window.HTT_MOUNT = function(tree) {
   __dcMount(Component, tree, document.getElementById('app'));
 };
+

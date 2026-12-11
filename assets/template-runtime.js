@@ -38,7 +38,8 @@
       if (list && list.length) for (var i = 0; i < list.length; i++){ var s2 = Object.create(sc); s2[as] = list[i]; s2.$index = i; out2.push.apply(out2, kids(n.c, s2)); }
       return out2; }
     if (n.t === 'helmet') return null;
-    return h(n.t, props(n, sc), kids(n.c, sc));
+    var type = n.t === 'htt-medication-entry' ? window.HTT_MedicationEntry : n.t;
+    return h(type, props(n, sc), kids(n.c, sc));
   }
   window.DCLogic = function DCLogic(props){ this.props = props || {}; this.state = {}; };
   DCLogic.prototype.setState = function(u, cb){ var p = typeof u === 'function' ? u(this.state, this.props) : u; if (p) this.state = Object.assign({}, this.state, p); if (this.__host) this.__host.forceUpdate(cb); };
@@ -53,3 +54,4 @@
     render(h(Host), el);
   };
 })();
+

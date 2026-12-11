@@ -112,6 +112,24 @@ button{font-family:inherit}
 .dose-entry-preview output{font-size:13px;line-height:1.4;font-weight:500;color:#1d2939;overflow-wrap:anywhere}
 .dose-entry input:focus-visible,.dose-entry select:focus-visible,.dose-entry textarea:focus-visible,.dose-entry-more summary:focus-visible{outline:3px solid #1849a9;outline-offset:2px}
 
+/* Shared medication entry: live name lookup, product strength, and patient-reported use. */
+.medication-entry{display:flex;flex-direction:column;gap:12px;width:100%;min-width:0;grid-column:1/-1}
+.medication-entry .fld{min-width:0;width:100%;box-sizing:border-box}
+.medication-entry .fld>label{font-weight:600;color:#344054}
+.medication-entry input,.medication-entry select{width:100%;min-width:0;box-sizing:border-box;min-height:44px;font-size:15px}
+.medication-name-control{position:relative;min-width:0}
+.medication-suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;max-height:240px;overflow-y:auto;overscroll-behavior:contain;border:1px solid #98b5dd;border-radius:10px;background:#fff;box-shadow:0 6px 20px #10182826;padding:4px}
+.medication-suggestions[hidden]{display:none}
+.medication-suggestion{padding:10px 12px;min-height:44px;box-sizing:border-box;line-height:1.45;font-size:15px;color:#173550;border-radius:6px;cursor:pointer;overflow-wrap:anywhere}
+.medication-suggestion:hover,.medication-suggestion.is-active{background:#eaf2ff;color:#12357a}
+.medication-search-status{margin:5px 0 0;font-size:12px;line-height:1.5;color:#526176;min-height:18px}
+.medication-entry-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0}
+.medication-field-full{grid-column:1/-1}
+.medication-entry input:focus-visible,.medication-entry select:focus-visible{outline:3px solid #709bf0;outline-offset:2px}
+.medication-entry .htt-contribution-checkbox input{width:18px;height:18px;min-height:18px;flex:0 0 18px}
+.htt-sidebar-med-form .medication-entry{gap:10px}
+@media(max-width:420px){.medication-entry-fields{gap:10px 8px}.medication-entry input,.medication-entry select{font-size:16px}}
+
 /* Compact, keyboard-accessible clinical association control. */
 .grouping-info{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:24px;height:24px;min-width:24px;margin:-3px 0 -3px 1px;padding:0;border:0;border-radius:50%;background:transparent;color:#1849a9;cursor:pointer;line-height:1;font-family:inherit}
 .grouping-info:hover{background:#eaf0fc}.grouping-info:focus-visible{outline:2px solid #1849a9;outline-offset:1px}
@@ -336,3 +354,4 @@ button{font-family:inherit}
 .compact-lab .row-title,.compact-study .row-title{position:relative;overflow:visible}.htt-test-education-wrap{display:contents}.row-title .htt-test-education-tip{left:0;bottom:calc(100% + 8px)}.row-title:has(.lab-name-button:hover) .htt-test-education-tip,.row-title:has(.lab-name-button:focus-visible) .htt-test-education-tip{display:block}.htt-test-education-icon{display:none!important}
 
 .htt-sidebar-add-med{width:100%;min-height:42px;border:1px solid #A9C3E2;background:#E8F1FC;color:#1849A9;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;padding:8px}.htt-sidebar-med-form{margin:0;padding:10px;gap:10px}.htt-sidebar-med-form .htt-med-entry-grid{grid-template-columns:1fr}.htt-sidebar-med-form .fld select{min-height:36px}.htt-patient-med-label{font-size:11px;color:#6941C6;font-weight:600}.htt-sidebar-add-med:focus-visible{outline:2px solid #1849A9;outline-offset:2px}
+

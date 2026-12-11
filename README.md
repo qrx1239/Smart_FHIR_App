@@ -12,6 +12,10 @@ Select **Sign in** to start the existing patient standalone flow against the SMA
 
 Select **Record availability** above the timeline to see the record counts and unavailable sections. That panel opens automatically if a request fails. Missing or unauthorized records do not establish that a patient has no such history.
 
+### Adding a medication
+
+Medication entry uses the [NLM RxTerms Clinical Table Search Service](https://clinicaltables.nlm.nih.gov/apidoc/rxterms/v3/doc.html) for matching names as you type. Selecting a name loads its available strengths and forms; selecting a strength preserves its associated RxNorm code. Quantity per dose and frequency remain separate, unselected fields. Fractional quantities, custom units/schedules, manual names/strengths, as-needed use, and incomplete instructions are supported. Lookup failures leave manual entry available. The lookup sends only the search text, without SMART tokens, patient identifiers, or cookies. New entries remain patient-reported session data and do not change the original FHIR resources.
+
 ## Data behavior
 
 | Record | Display |
@@ -112,3 +116,4 @@ Tests cover patient isolation, order-date semantics, missing dates, units and re
 - [FHIR R4 MedicationRequest](https://hl7.org/fhir/R4/medicationrequest.html)
 - [SMART Health IT launcher](https://launch.smarthealthit.org/)
 - [GitHub Pages publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
