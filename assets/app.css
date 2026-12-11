@@ -293,3 +293,6 @@ button{font-family:inherit}
 
 /* Place expand/collapse beside the condition count immediately above the cards. */
 .htt-condition-summary-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-right:2px}.htt-condition-summary-row .condition-view-note{margin:0}.htt-expand-all{margin-left:auto;color:#1849A9;font-size:13px;font-weight:600;white-space:nowrap}.condition-controls{padding-bottom:0}
+
+/* Compact patient identity header without redundant timeline instructions. */
+.htt-compact-header{padding:2px 0;gap:12px}.htt-header-shell{gap:6px}.htt-compact-header-bottom{border-top:0;padding-top:0;align-items:center}.htt-compact-header-bottom>.htt-inline-records{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.htt-inline-records .htt-record-explanation[open]{flex-basis:100%}.htt-inline-records .htt-record-explanation summary{color:#1849A9!important}.htt-compact-header-bottom>.htt-inline-records{padding:0}.htt-review-attention-banner{margin-top:4px}
