@@ -966,7 +966,7 @@ class Component extends DCLogic {
         const supplyColor = stoppedSupply ? '#FEE4E2' : '#CDEBDD';
         const supplyInk = stoppedSupply ? '#912018' : '#166344';
         const supplyBorder = stoppedSupply ? '1px solid #C94B4B' : '1px solid #23835D';
-        return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, reviewMarkStyle: orderMark && d.directionsChange ? 'transform:rotate(-45deg);top:0;left:0' : '', padL: needConf ? 20 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', Needs your review' : ''),
+        return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, reviewMarkStyle: orderMark && d.directionsChange ? 'transform:rotate(-45deg);top:0;left:0' : 'top:0;left:0', padL: needConf ? 10 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', Needs your review' : ''),
           pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: !orderMark && displaySig && width >= Math.max(4,displaySig.length * 0.95) ? displaySig : '', orderCaption: false, caption: displaySig, sourceName:name, sourceId:id, isSupply:(disp && !!d.hasSupply)||admin, isOrderMarker:orderMark, isDoseChange:orderMark&&!!d.directionsChange, isAdministration:admin, markerStyle:orderMark ? (needConf && !d.directionsChange ? 'width:16px;height:16px;border-radius:50%;transform:translate(-50%,0);padding:0;min-width:0;overflow:visible' : d.directionsChange?'width:12px;height:12px;border-radius:2px;transform:translate(-50%,1px) rotate(45deg);padding:0;min-width:0':'width:12px;height:12px;border-radius:50%;transform:translate(-50%,1px);padding:0;min-width:0') : admin?'border-radius:4px':'', actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
           bg: orderMark && needConf && !d.directionsChange ? '#FFF1B8' : orderMark && d.directionsChange ? '#FEF0C7' : admin ? '#BFE5DF' : disp&&d.hasSupply ? supplyColor : orderMark ? '#F2F4F7' : gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
@@ -1267,7 +1267,7 @@ class Component extends DCLogic {
       const visibleSegs=medRowsHere.flatMap(r=>r.segs||[]).filter(x=>!x.hideBar&&x.barDisplay!=='none');
       const ml=[];
       if(visibleSegs.some(x=>['#CDEBDD','#ABEFC6','#F6FEF9'].includes(x.bg)))ml.push(item('Recorded supply / taking reported',swatch('#CDEBDD','#23835D')));
-      if(visibleSegs.some(x=>['#FEE4E2','#FEF3F2'].includes(x.bg)))ml.push(item('Discontinued',swatch('#FEE4E2','#C94B4B')));
+      if(medRowsHere.length)ml.push(item('Discontinued / no longer taking',swatch('#FEE4E2','#C94B4B')));
       if(visibleSegs.some(x=>x.needConf))ml.push(item('Needs your review',circle('#FFF1B8','#B58A14')+';color:#805600;font-weight:800','!'));
       if(visibleSegs.some(x=>x.isDoseChange))ml.push(item('Directions changed',diamond('#FEF0C7','#DC6803')));
       if(visibleSegs.some(x=>x.isOrderMarker&&!x.isDoseChange&&!x.needConf))ml.push(item('Medication order',circle('#F2F4F7','#667085')));
