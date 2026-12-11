@@ -2091,11 +2091,11 @@ class Component extends DCLogic {
       contributionDoseSuggestions: ['Once daily','Twice daily','Three times daily','Four times daily','Once weekly','Every other day','As needed','At bedtime','Every morning','With meals'],
       contributionNoteOptions: (({'Missing medicine':['Over-the-counter medicine','Prescribed by another doctor','Started recently'],'Samples':['Received samples from my doctor','Not filled at a pharmacy'],'Outside care':['Seen outside my usual health system','Results not available yet'],'Symptom':['Comes and goes','Getting worse','Getting better','Started after a medicine change'],'Why I stopped':['Discussed with my doctor','Have not discussed with my doctor yet']})[f.kind] || []).map(label=>({label,pick:()=>this.setState({f:Object.assign({},this.state.f,{note:[this.state.f.note,label].filter(Boolean).join('. ')})})})),
       contributionCategories: [
-        ['Missing medicine','A missing medication','medicine','💊'],
-        ['Samples','Samples from my doctor','samples','🎁'],
-        ['Outside care','Care I got somewhere else','care','🏥'],
+        ['Missing medicine','Missing medication','medicine','💊'],
+        ['Samples','Doctor samples','samples','🎁'],
+        ['Outside care','Outside care','care','🏥'],
         ['Symptom','A symptom','symptom','♥'],
-        ['Why I stopped','Why I stopped a medicine','stopped','⏸']
+        ['Why I stopped','Stopped medication','stopped','⏸']
       ].map(([value,label,theme,icon])=>({label,icon,theme,selected:String(f.kind===value),pick:()=>this.setState({f:Object.assign({},this.state.f,{kind:value})})})),
       contributionTheme:({'Missing medicine':'medicine','Samples':'samples','Outside care':'care','Symptom':'symptom','Why I stopped':'stopped'})[f.kind]||'medicine',
       fStopKind: f.kind === 'Why I stopped', fMedKind: f.kind === 'Missing medicine' || f.kind === 'Samples', fWhatLabel: kindLbl[f.kind][0], fWhatPh: kindLbl[f.kind][1],
