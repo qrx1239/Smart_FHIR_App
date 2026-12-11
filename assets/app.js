@@ -58,7 +58,7 @@ class Component extends DCLogic {
     const target = reasonOpened ? reason : prompt;
     target.scrollIntoView({behavior:'auto',block:reasonOpened?'nearest':'start',inline:'nearest'});
   }
-  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false, addToHistory:false }; }
+  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false, addToHistory:false, listCondition:'', listStatus:'', listStop:'' }; }
 
   buildData() {
     if (window.HTT_RECORD) return { dol: window.HTT_RECORD.patientData };
@@ -706,10 +706,10 @@ class Component extends DCLogic {
       const when = a.at, who = a.by;
       if (a.link) { addLink(a.link, a.sec, 'doc', 'Linked to this condition by ' + who + ' on ' + when + ' (in this app only).' + (a.off ? ' Marked off-label.' : ''), { off: a.off, linkedBy: who, note: a.note, rm: a.id }); return; }
       const s0 = parseM(a.start) || [2026, 12], sp = parseM(a.stop);
-      const activeNow = a.by === 'Patient' && a.addToHistory !== undefined ? false : !sp || MI(sp[0], sp[1]) > NOWM;
+      const activeNow = a.listStatus ? a.listStatus==='active' : a.by === 'Patient' && a.addToHistory !== undefined ? false : !sp || MI(sp[0], sp[1]) > NOWM;
       if (!MEDS[a.name]) { MEDORDER.push(a.name); MEDS[a.name] = { name: a.name, active: activeNow, sub: (a.dose || 'dose not given') + ' · ' + a.source, why: a.note || 'Added by hand', src: 'rx', manBy: who, off: a.off, links: [],
         segs: [[a.id, s0, sp, a.dose, 'man', { t: a.name + ' · added by hand', c: activeNow ? '#067647' : '#912018', l: [['Dose', a.dose || 'Not given'], ['Source', a.source], ['Dates', (a.approx ? 'About ' : '') + ML(MI(s0[0], s0[1])) + ' – ' + (sp ? ML(MI(sp[0], sp[1])) : 'now')], ['Added by', who], ['Added', when]].concat(a.off ? [['Off-label', 'Yes']] : []), n: a.note ? (who === 'Patient' ? 'Patient says: “' + a.note + '”' : a.note) : 'Not in the claims. Entered by hand.', rm: a.id }]] }; }
-      addLink(a.name, a.sec, who === 'Patient' ? 'sug' : 'doc', who === 'Patient' ? 'Patient added it under this condition. Not yet confirmed by a clinician.' : 'Added under this condition by ' + who + ' (in this app only).');
+      if(a.sec) addLink(a.name, a.sec, who === 'Patient' ? 'sug' : 'doc', who === 'Patient' ? 'Patient added it under this condition. Not yet confirmed by a clinician.' : 'Added under this condition by ' + who + ' (in this app only).');
     });
     const inMedicationHistory = n => recordedMedNames.has(n) || added.some(a=>!a.link && a.name===n && (a.by!=='Patient' || a.addToHistory!==false));
     const IMGS = {}, IMGORDER = [];
@@ -1457,6 +1457,8 @@ class Component extends DCLogic {
     };
     const savePat = () => {
       const F = this.state.f, when = stamp(), isMed = F.kind === 'Missing medicine' || F.kind === 'Samples';
+      const sidebarEntry=secKey==='__medication_list__', targetCondition=sidebarEntry ? (ALL.some(x=>x.key===F.listCondition&&!x.unassigned)?F.listCondition:'') : secKey;
+      if(sidebarEntry){if(!['active','stopped','unknown'].includes(F.listStatus)){this.setState({fErr:'Choose whether you currently take this medicine.'});return;}if(MEDORDER.some(n=>n.trim().toLowerCase()===F.name.trim().toLowerCase())){this.setState({fErr:'This exact medicine is already in your list. Review its existing entry instead.'});return;}if(F.listStatus==='stopped'&&(!F.listStop||!parseM(F.listStop)||F.listStop<F.start)){this.setState({fErr:'Enter a stop date on or after the start date.'});return;}}
       if (F.kind === 'Why I stopped' && !F.stopMed) { this.setState({ fErr: 'Choose which medicine you stopped.' }); return; }
       if (!F.name.trim() && F.kind !== 'Why I stopped') { this.setState({ fErr: 'Tell us what you’re adding.' }); return; }
       const at = parseM(F.start), id = 'pt' + Date.now();
@@ -1468,14 +1470,14 @@ class Component extends DCLogic {
       const reportedDose = [F.strength.trim(), quantityValid && unit ? F.qty.trim()+' '+unit : '', frequency, F.prn?'as needed':'', F.unknownInstructions?'Instructions incomplete — needs review':''].filter(Boolean).join(' · ');
 
       let newAdded = added, newReports = reports, ref, title;
-      if (isMed) { newAdded = added.concat([{ id, sec: secKey, link: '', name: F.name.trim(), dose: reportedDose, source: F.kind === 'Samples' ? 'Samples' : 'Patient says they take it', start: F.start, stop: '', off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx, addToHistory: !!F.addToHistory }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
+      if (isMed) { newAdded = added.concat([{ id, sec: targetCondition, link: '', name: F.name.trim(), dose: reportedDose, source: F.kind === 'Samples' ? 'Samples' : sidebarEntry ? 'Patient-reported medication' : 'Patient says they take it', start: F.start, stop: sidebarEntry&&F.listStatus==='stopped'?F.listStop:'', ...(sidebarEntry?{listStatus:F.listStatus}:{}), off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx, addToHistory: sidebarEntry||!!F.addToHistory }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
       else { const text = F.kind === 'Why I stopped' ? 'Stopped ' + F.stopMed + ': ' + (F.name.trim() || F.note.trim() || 'no reason given') : F.name.trim() + (F.note.trim() ? '. ' + F.note.trim() : '');
         newReports = reports.concat([{ id, sec: secKey, at, kind: F.kind, text, approx: !!F.approx, when, rm: id }]); ref = F.kind === 'Why I stopped' ? 'med:' + F.stopMed : 'rep:' + id; title = 'Patient added: ' + F.kind.toLowerCase(); }
       const h = { who: 'Patient', when, act: 'comment', text: F.kind + ': ' + (F.name.trim() || F.stopMed) + (F.note.trim() ? ' · ' + F.note.trim() : '') + (F.approx ? ' (date approximate)' : '') };
       const existing = reviews.find((r) => r.ref === ref && r.status !== 'done');
       const list = existing ? reviews.map((r) => (r === existing ? Object.assign({}, r, { pComment: (F.name.trim() + ' ' + F.note.trim()).trim(), history: r.history.concat([h]) }) : r))
-        : reviews.concat([{ id: 'rv' + id, ref, title, ptitle: 'You added: ' + F.kind.toLowerCase(), conds: [secKey], source: 'Patient report', status: 'open', pChoice: '', pComment: (F.name.trim() + ' ' + F.note.trim()).trim(), history: [h] }]);
-      this.setState({ added: setPid('added', newAdded), reports: setPid('reports', newReports), rev: setPid('rev', list), formFor: null, picked: id });
+        : reviews.concat([{ id: 'rv' + id, ref, title, ptitle: 'You added: ' + F.kind.toLowerCase(), conds: targetCondition?[targetCondition]:[], source: 'Patient report', status: 'open', pChoice: '', pComment: (F.name.trim() + ' ' + F.note.trim()).trim(), history: [h] }]);
+      this.setState({ added: setPid('added', newAdded), reports: setPid('reports', newReports), rev: setPid('rev', list), formFor: null, picked: id, ...(sidebarEntry?{showPast:F.listStatus!=='active'||st.showPast,medQ:'',sTopic:'meds',rTab:'meds',sDet:null}: {}) });
     };
     const saveCond = () => {
       const F = this.state.f; if (!F.name.trim()) { this.setState({ fErr: 'Add the condition name.' }); return; }
@@ -1662,7 +1664,7 @@ class Component extends DCLogic {
       const cp = open ? confPopFor(n, 'list') : null, editing = st.editPop === 'list|' + n, ep = editing ? editPopFor(n, 'list') : null;
       const cpop = confPopFor(n, 'list'), epop = editPopFor(n, 'list');
       const pi = peInfo(n), heading = medicationHeading(n);
-      return { displayName:heading.displayName, productText:heading.productText, hasProduct:!!heading.productText, isMed: true, isHead: false, isToggle: false, name: n, caFlagged: !P && !!FLG['med:' + n], caNoted: !P && !!(CAN['med:' + n] || []).length, dose: (MEDS[n].historyOnly ? MEDS[n].sub + ' · ' : '') + doseOf(n), pres: (() => { const pv = presNow(n); return /not listed/i.test(pv) ? pv : 'Prescribed by ' + pv; })(), peHas: pi.has && pi.differs, peNote: pi.has ? (/\(verified at med rec\)/.test(pi.by||'') ? 'Clinician-preview update' : T('Patient reported', 'You reported')) + (pi.when ? ' ' + pi.when : '') : '', recNote: pi.has ? T('From the record: ', 'From your records: ') + pi.recDose : '', statusText: stx.text, statusStyle: stx.style, edge: stx.edge, bg: open || editing ? '#F9FAFB' : '#fff', cpop, epop,
+      return { displayName:heading.displayName, productText:heading.productText, hasProduct:!!heading.productText, patientReported:MEDS[n].manBy==='Patient', isMed: true, isHead: false, isToggle: false, name: n, caFlagged: !P && !!FLG['med:' + n], caNoted: !P && !!(CAN['med:' + n] || []).length, dose: (MEDS[n].historyOnly ? MEDS[n].sub + ' · ' : '') + doseOf(n), pres: (() => { const pv = presNow(n); return /not listed/i.test(pv) ? pv : 'Prescribed by ' + pv; })(), peHas: pi.has && pi.differs, peNote: pi.has ? (/\(verified at med rec\)/.test(pi.by||'') ? 'Clinician-preview update' : T('Patient reported', 'You reported')) + (pi.when ? ' ' + pi.when : '') : '', recNote: pi.has ? T('From the record: ', 'From your records: ') + pi.recDose : '', statusText: stx.text, statusStyle: stx.style, edge: stx.edge, bg: open || editing ? '#F9FAFB' : '#fff', cpop, epop,
         open: open || editing, openStr: String(open || editing),
         toggle: () => this.setState(open || editing ? { confPop: null, editPop: null } : { confPop: 'list|' + n, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '' }),
         q: P ? 'Do you take ' + n + '?' : 'Is the patient taking ' + n + '?', answers: cp ? cp.answers : [], askReason: !!(cp && cp.askReason), saveWhy: cp ? cp.saveWhy : null, close: () => this.setState({ confPop: null, editPop: null }),
@@ -1710,7 +1712,7 @@ class Component extends DCLogic {
     const MQ = (st.medQ || '').trim().toLowerCase(), curHit = MQ ? curNames.filter(n=>n.toLowerCase().includes(MQ)) : curNames;
     const pastHit=MQ?pastNames.filter(n=>n.toLowerCase().includes(MQ)):pastNames;
     const activeItem=n=>{const x=mkItem(n);return Object.assign({},x,{statusText:P?x.statusText.replace('Needs your review','Needs review').replace('Confirmed by you','Confirmed'):x.statusText,pres:presNow(n),chev:'›'});};
-    const medItems=[{isHead:true,isMed:false,isToggle:false,label:(window.HTT_RECORD?'Active medication orders (':(P?'Current medicines (':'Current medications ('))+curNames.length+')'}]
+    const medItems=[{isHead:true,isMed:false,isToggle:false,label:(window.HTT_RECORD?(curNames.some(n=>MEDS[n].manBy==='Patient')?'Current medication records (':'Active medication orders ('):(P?'Current medicines (':'Current medications ('))+curNames.length+')'}]
       .concat(groupedMedItems(curHit,true,activeItem))
       .concat(pastHit.length?[{isToggle:true,isMed:false,isHead:false}]:[])
       .concat(st.showPast?groupedMedItems(pastHit,false,n=>Object.assign({},mkItem(n),{chev:'›'})):[]);
@@ -2055,6 +2057,7 @@ class Component extends DCLogic {
       rBandTitle: medTab ? 'Medication list' : 'Details', rBandBg: medTab ? '#ECFDF3' : '#F2F4F7', rBandLine: medTab ? '#079455' : '#475467', rBandColor: medTab ? '#067647' : '#1D2939', rBandBorder: medTab ? '#ABEFC6' : '#D0D5DD',
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
+      sidebarMedFormOpen:P&&formFor==='__medication_list__', openSidebarMedForm:()=>this.setState({formFor:'__medication_list__',f:Object.assign({},BLANK,{addToHistory:true}),fErr:'',confPop:null,editPop:null,medReviewGuide:false}), sidebarConditionOptions:[{v:'',label:'No condition selected'},...ALL.filter(x=>!x.unassigned).map(x=>({v:x.key,label:x.name}))], sidebarStatusOptions:[{v:'',label:'Choose current status'},{v:'active',label:'I currently take it'},{v:'stopped',label:'I no longer take it'},{v:'unknown',label:'I am not sure'}], sidebarStopped:f.listStatus==='stopped', sidebarStatusMissing:!f.listStatus, sidebarStopMissing:!f.listStop, onSidebarCondition:setF('listCondition'), onSidebarStatus:setF('listStatus'), onSidebarStop:setF('listStop'),
       medItems, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
       togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
       shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => {if(!this.state.healthLinkBusy)this.setState({ shareOpen: !this.state.shareOpen,healthLink:'',healthLinkMessage:'',healthLinkManual:false });}, shareItems, shareCount: shareItems.length,
