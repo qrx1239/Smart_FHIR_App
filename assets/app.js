@@ -1275,7 +1275,7 @@ class Component extends DCLogic {
       if(visibleSegs.some(x=>x.bg==='#E2E8F0'))ml.push(item('Status not recorded',swatch('#E2E8F0','#94A3B8')));
       if(visibleSegs.some(x=>String(x.bg).includes('repeating-linear-gradient')))ml.push(item('Treatment gap',swatch('#F2F4F7','#98A2B3')));
       const eventEnd=displayRows.findIndex(r=>r.isSec||r.isMedicationEnd||r.isRecSec);
-      if(eventEnd>=0&&eventRows.some(r=>(r.dots||[]).length)){const entries=[];if(eventRows.some(r=>r.ptEncSub&&(r.dots||[]).length))entries.push(item('Visit','width:15px;height:15px;border-radius:4px;background:'+BRICK+';border:1px solid #fff;color:#fff;font-size:12px;font-weight:800;line-height:1','+'));if(eventRows.some(r=>!r.ptEncSub&&(r.dots||[]).length))entries.push(item('Condition milestone',diamond('#1849A9','#1849A9')));if(entries.length)displayRows.splice(eventEnd,0,legendRow(entries));}
+      if(eventEnd>=0&&eventRows.some(r=>(r.dots||[]).length)){const entries=[];if(eventRows.some(r=>r.ptEncSub&&(r.dots||[]).length))entries.push(Object.assign(item('Visit','width:15px;height:15px;border-radius:4px;background:'+BRICK+';border:1px solid #fff;color:#fff;font-size:12px;font-weight:800;line-height:1','+'),{kind:'visit'}));if(eventRows.some(r=>!r.ptEncSub&&(r.dots||[]).length))entries.push(item('Condition milestone',diamond('#1849A9','#1849A9')));if(entries.length)displayRows.splice(eventEnd,0,legendRow(entries));}
       const medEnd=displayRows.findIndex(r=>r.isMedicationEnd);
       if(medEnd>=0&&ml.length)displayRows.splice(medEnd+1,0,legendRow(ml));
       const recStart=displayRows.findIndex(r=>r.isRecSec);
