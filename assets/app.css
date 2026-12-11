@@ -270,4 +270,4 @@ button{font-family:inherit}
 @media(max-width:600px){.tblmin{gap:28px!important;padding:8px!important}}
 
 /* Explicit card margins provide separation independent of flex gap support. */
-.tblmin{gap:0!important;padding:12px!important;background:#E8EDF4!important}.htt-timeline-card{margin-bottom:32px!important;flex-shrink:0;outline:1px solid #AABBCD;box-shadow:0 3px 9px rgba(23,53,80,.13)!important}.htt-timeline-card:last-child{margin-bottom:0!important}.htt-contribution-form{scroll-margin-block:24px}
+.tblmin{gap:0!important;padding:12px!important;background:#E8EDF4!important}.htt-timeline-card{margin-bottom:64px!important;flex-shrink:0;outline:1px solid #AABBCD;box-shadow:0 3px 9px rgba(23,53,80,.13)!important}.htt-timeline-card:last-child{margin-bottom:0!important}.htt-contribution-form{scroll-margin-block:24px}
