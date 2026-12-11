@@ -2077,6 +2077,19 @@ class Component extends DCLogic {
       histSearchLbl: T('Search current and stopped medicines', 'Search your medicines'),
       histNote: T('Shows the medicine in this table only, for comparison. Its source, indication, dates, and review status stay the same. “Added to view” doesn’t mean it’s wrong, off-label, new, or patient-reported.', 'This only changes what this card shows. It doesn’t change your medical record.'),
       byLabel, f, fManual: !f.link, fErr: st.fErr, hasErr: !!st.fErr, linkOpts, stopOpts,
+      contributionNameSuggestions: (() => {
+        const medicines = ['Ozempic (semaglutide)','Wegovy (semaglutide)','Mounjaro (tirzepatide)','Zepbound (tirzepatide)','Trulicity (dulaglutide)','Jardiance (empagliflozin)','Farxiga (dapagliflozin)','Metformin','Lisinopril','Losartan','Amlodipine','Atorvastatin','Rosuvastatin','Gabapentin','Levothyroxine','Ibuprofen','Acetaminophen','Aspirin','Omeprazole','Pantoprazole','Furosemide','Hydrochlorothiazide','Insulin glargine','Albuterol','Prednisone','Amoxicillin','Vitamin D','Turmeric'];
+        const lists = {
+          'Missing medicine': MEDORDER.concat(medicines),
+          'Samples': MEDORDER.concat(medicines),
+          'Outside care': ['Primary care visit','Specialist visit','Urgent care visit','Emergency room visit','Hospital stay','Blood test','Urine test','X-ray','CT scan','MRI','Ultrasound','Echocardiogram','Physical therapy','Infusion','Injection','Surgery','Vaccination','Dialysis','Dental visit','Eye exam'],
+          'Symptom': ['Pain','Headache','Dizziness','Fatigue','Nausea','Vomiting','Diarrhea','Constipation','Shortness of breath','Cough','Fever','Swelling','Rash','Itching','Chest pain','Palpitations','Numbness','Tingling','Weakness','Loss of appetite','Difficulty sleeping','Joint pain','Back pain','Abdominal pain'],
+          'Why I stopped': ['Side effects','Too expensive','Insurance stopped covering it','Medicine did not help','Doctor told me to stop','Finished treatment','Ran out','Forgot to take it','Difficulty swallowing','Could not get a refill','Concern about side effects','Symptoms improved','Other reason']
+        };
+        return [...new Set((lists[f.kind] || []).filter(x=>typeof x==='string' && x.trim()))].sort((a,b)=>a.localeCompare(b));
+      })(),
+      contributionDoseSuggestions: ['Once daily','Twice daily','Three times daily','Four times daily','Once weekly','Every other day','As needed','At bedtime','Every morning','With meals'],
+      contributionNoteOptions: (({'Missing medicine':['Over-the-counter medicine','Prescribed by another doctor','Started recently'],'Samples':['Received samples from my doctor','Not filled at a pharmacy'],'Outside care':['Seen outside my usual health system','Results not available yet'],'Symptom':['Comes and goes','Getting worse','Getting better','Started after a medicine change'],'Why I stopped':['Discussed with my doctor','Have not discussed with my doctor yet']})[f.kind] || []).map(label=>({label,pick:()=>this.setState({f:Object.assign({},this.state.f,{note:[this.state.f.note,label].filter(Boolean).join('. ')})})})),
       contributionCategories: [
         ['Missing medicine','A missing medication','medicine','💊'],
         ['Samples','Samples from my doctor','samples','🎁'],
