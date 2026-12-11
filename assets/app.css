@@ -274,3 +274,7 @@ button{font-family:inherit}
 
 /* Visit legend must match the hospital marker even if an older inline style is cached. */
 [data-legend-kind=visit]{width:15px!important;height:15px!important;background:#B42318!important;border:1px solid #fff!important;border-radius:4px!important;color:#fff!important;font-size:12px!important;font-weight:800!important;line-height:1!important;transform:none!important}
+
+/* Align milestone text with its timeline markers and distinguish adjacent event rows. */
+.tlrow[data-event-row=milestone]{border-top:1px solid #B4C5D9!important}
+.tlrow[data-event-row=milestone]>.rowlbl{justify-content:center!important;padding-top:0;padding-bottom:0}
