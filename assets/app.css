@@ -334,3 +334,5 @@ button{font-family:inherit}
 
 /* Lab and procedure names alone trigger education. Suppress inherited native title tooltips. */
 .compact-lab .row-title,.compact-study .row-title{position:relative;overflow:visible}.htt-test-education-wrap{display:contents}.row-title .htt-test-education-tip{left:0;bottom:calc(100% + 8px)}.row-title:has(.lab-name-button:hover) .htt-test-education-tip,.row-title:has(.lab-name-button:focus-visible) .htt-test-education-tip{display:block}.htt-test-education-icon{display:none!important}
+
+.htt-sidebar-add-med{width:100%;min-height:42px;border:1px solid #A9C3E2;background:#E8F1FC;color:#1849A9;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;padding:8px}.htt-sidebar-med-form{margin:0;padding:10px;gap:10px}.htt-sidebar-med-form .htt-med-entry-grid{grid-template-columns:1fr}.htt-sidebar-med-form .fld select{min-height:36px}.htt-patient-med-label{font-size:11px;color:#6941C6;font-weight:600}.htt-sidebar-add-med:focus-visible{outline:2px solid #1849A9;outline-offset:2px}
