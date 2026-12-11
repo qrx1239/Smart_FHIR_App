@@ -290,3 +290,6 @@ button{font-family:inherit}
 
 /* Compact condition dropdown beside custom timeline action. */
 .htt-timeline-view-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}.htt-condition-dropdown{box-sizing:border-box;max-width:100%;min-height:36px;padding:6px 9px;border:1px solid #98A2B3;border-radius:8px;background:#fff;color:#101828;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.htt-condition-dropdown:focus-visible{outline:3px solid #1849A9;outline-offset:2px}.condition-controls{padding-top:5px}.condition-view-note{margin:3px 0 5px}@media(max-width:760px){.htt-timeline-view-actions{justify-content:flex-start}}
+
+/* Place expand/collapse beside the condition count immediately above the cards. */
+.htt-condition-summary-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-right:2px}.htt-condition-summary-row .condition-view-note{margin:0}.htt-expand-all{margin-left:auto;color:#1849A9;font-size:13px;font-weight:600;white-space:nowrap}.condition-controls{padding-bottom:0}
