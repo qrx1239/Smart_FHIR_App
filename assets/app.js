@@ -58,7 +58,7 @@ class Component extends DCLogic {
     const target = reasonOpened ? reason : prompt;
     target.scrollIntoView({behavior:'auto',block:reasonOpened?'nearest':'start',inline:'nearest'});
   }
-  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false }; }
+  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false, addToHistory:false }; }
 
   buildData() {
     if (window.HTT_RECORD) return { dol: window.HTT_RECORD.patientData };
@@ -701,15 +701,17 @@ class Component extends DCLogic {
       (s.meds || []).forEach((m) => addLink(m.name, s.key, m.rel || 'doc', m.relWhy || 'The prescription or order in the source lists this condition.'));
       (s.stable || []).forEach((x) => addLink(x[0], s.key, x[5] || 'doc', x[6] || 'The prescription lists this condition.'));
     });
+    const recordedMedNames = new Set(MEDORDER);
     added.forEach((a) => {
       const when = a.at, who = a.by;
       if (a.link) { addLink(a.link, a.sec, 'doc', 'Linked to this condition by ' + who + ' on ' + when + ' (in this app only).' + (a.off ? ' Marked off-label.' : ''), { off: a.off, linkedBy: who, note: a.note, rm: a.id }); return; }
       const s0 = parseM(a.start) || [2026, 12], sp = parseM(a.stop);
-      const activeNow = !sp || MI(sp[0], sp[1]) > NOWM;
+      const activeNow = a.by === 'Patient' && a.addToHistory !== undefined ? false : !sp || MI(sp[0], sp[1]) > NOWM;
       if (!MEDS[a.name]) { MEDORDER.push(a.name); MEDS[a.name] = { name: a.name, active: activeNow, sub: (a.dose || 'dose not given') + ' · ' + a.source, why: a.note || 'Added by hand', src: 'rx', manBy: who, off: a.off, links: [],
-        segs: [[a.id, s0, sp, a.dose, 'man', { t: a.name + ' · added by hand', c: activeNow ? '#067647' : '#912018', l: [['Dose', a.dose || 'Not given'], ['Source', a.source], ['Dates', (a.approx ? 'About ' : '') + ML(MI(s0[0], s0[1])) + ' – ' + (sp ? ML(MI(sp[0], sp[1])) : 'now')], ['Added by', who], ['Added', when]].concat(a.off ? [['Off-label', 'Yes']] : []), n: a.note ? (who === 'Patient' ? 'Patient says: “' + a.note + '”' : a.note) : 'Not in the claims. Entered by hand.', rm: a.id }]] }; MEDORDER.push(a.name); }
+        segs: [[a.id, s0, sp, a.dose, 'man', { t: a.name + ' · added by hand', c: activeNow ? '#067647' : '#912018', l: [['Dose', a.dose || 'Not given'], ['Source', a.source], ['Dates', (a.approx ? 'About ' : '') + ML(MI(s0[0], s0[1])) + ' – ' + (sp ? ML(MI(sp[0], sp[1])) : 'now')], ['Added by', who], ['Added', when]].concat(a.off ? [['Off-label', 'Yes']] : []), n: a.note ? (who === 'Patient' ? 'Patient says: “' + a.note + '”' : a.note) : 'Not in the claims. Entered by hand.', rm: a.id }]] }; }
       addLink(a.name, a.sec, who === 'Patient' ? 'sug' : 'doc', who === 'Patient' ? 'Patient added it under this condition. Not yet confirmed by a clinician.' : 'Added under this condition by ' + who + ' (in this app only).');
     });
+    const inMedicationHistory = n => recordedMedNames.has(n) || added.some(a=>!a.link && a.name===n && (a.by!=='Patient' || a.addToHistory!==false));
     const IMGS = {}, IMGORDER = [];
     ALL.forEach((s) => (s.img || []).forEach(([id, at, name, res, plain]) => { if (!IMGS[id]) { IMGS[id] = { id, at, m: MI(at[0], at[1]), name, res, plain, cond: s.key }; IMGORDER.push(id); } }));
     const imgType = (I) => I.name.replace(/\s*\((baseline|urgent care)\)/i, '');
@@ -1415,7 +1417,7 @@ class Component extends DCLogic {
       const reportedDose = [F.strength.trim(), quantityValid && unit ? F.qty.trim()+' '+unit : '', frequency, F.prn?'as needed':'', F.unknownInstructions?'Instructions incomplete — needs review':''].filter(Boolean).join(' · ');
 
       let newAdded = added, newReports = reports, ref, title;
-      if (isMed) { newAdded = added.concat([{ id, sec: secKey, link: '', name: F.name.trim(), dose: reportedDose, source: F.kind === 'Samples' ? 'Samples' : 'Patient says they take it', start: F.start, stop: '', off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
+      if (isMed) { newAdded = added.concat([{ id, sec: secKey, link: '', name: F.name.trim(), dose: reportedDose, source: F.kind === 'Samples' ? 'Samples' : 'Patient says they take it', start: F.start, stop: '', off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx, addToHistory: !!F.addToHistory }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
       else { const text = F.kind === 'Why I stopped' ? 'Stopped ' + F.stopMed + ': ' + (F.name.trim() || F.note.trim() || 'no reason given') : F.name.trim() + (F.note.trim() ? '. ' + F.note.trim() : '');
         newReports = reports.concat([{ id, sec: secKey, at, kind: F.kind, text, approx: !!F.approx, when, rm: id }]); ref = F.kind === 'Why I stopped' ? 'med:' + F.stopMed : 'rep:' + id; title = 'Patient added: ' + F.kind.toLowerCase(); }
       const h = { who: 'Patient', when, act: 'comment', text: F.kind + ': ' + (F.name.trim() || F.stopMed) + (F.note.trim() ? ' · ' + F.note.trim() : '') + (F.approx ? ' (date approximate)' : '') };
@@ -1617,8 +1619,8 @@ class Component extends DCLogic {
         statusBtns: ep ? ep.statusBtns : [], showStop: !!(ep && ep.showStop), saveEdit: ep ? () => { ep.save(); this.setState({ confPop: null }); } : null, cancelEdit: () => this.setState({ editPop: null }), canUndo: !!(ep && ep.canUndo), undo: ep ? ep.undo : null,
         who: P ? pname : byLabel + ' (verified at med rec)' };
     };
-    const curNames = MEDORDER.filter(isCurrent).sort(alphabeticMedicines);
-    const pastNames = MEDORDER.filter((n) => !isCurrent(n)).sort(alphabeticMedicines);
+    const curNames = MEDORDER.filter(n=>inMedicationHistory(n)&&isCurrent(n)).sort(alphabeticMedicines);
+    const pastNames = MEDORDER.filter((n) => inMedicationHistory(n)&&!isCurrent(n)).sort(alphabeticMedicines);
     // Categorize from recorded route, never from a drug name or presumed care setting.
     const routeCategory = (n, current) => {
       const M=MEDS[n], bucket=(v)=>{
@@ -2095,6 +2097,7 @@ class Component extends DCLogic {
         };
         return [...new Set((lists[f.kind] || []).filter(x=>typeof x==='string' && x.trim()))].sort((a,b)=>a.localeCompare(b));
       })(),
+      onContributionAddHistory:setF('addToHistory',true),
       contributionRequired: {
         name:!f.name.trim(), start:!f.start, stopMed:!f.stopMed,
         strength:!f.unknownInstructions&&!f.strength.trim(),
