@@ -837,27 +837,32 @@ class Component extends DCLogic {
       const last = l.vals[l.vals.length - 1][2];
       const vis = l.vals.filter(([y, m]) => inR(MI(y, m)));
       const limits = window.HTT_TESTS.referenceLimits(l,vis.map(x=>x[2]).concat(last));
-      const lines = limits.map(x=>x.value);
-      const nums = vis.map((x) => x[2]).concat(lines);
+      const nums = vis.map((x) => x[2]);
       if (!nums.length) nums.push(last);
       let lo = Math.min.apply(null, nums), hi = Math.max.apply(null, nums);
       if (hi === lo) { hi += 1; lo -= 1; }
       const H = 40, TOP = 7, BOT = 7, yOf = (v) => Math.round((TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT)) * 10) / 10;
-      const dots = vis.map(([y, m, v], i) => {
-        const mm = MI(y, m), left = pos(mm), id = 'lab-' + k + '-' + i, cy = yOf(v), fl = flagOf(l, v);
+      const dots = vis.map(([y, m, v, recordedFlag], i) => {
+        const mm = MI(y, m), left = pos(mm), id = 'lab-' + k + '-' + i, cy = yOf(v);
+        const hasLow=Number.isFinite(l.lo),hasHigh=Number.isFinite(l.hi);
+        const rangeFlag=hasLow&&v<l.lo?'low':hasHigh&&v>l.hi?'high':(hasLow||hasHigh)?'normal':'unknown';
+        const resultFlag=recordedFlag==='high'||recordedFlag==='low'||recordedFlag==='normal'?recordedFlag:rangeFlag;
+        const fl=resultFlag==='high'?' H':resultFlag==='low'?' L':'';
+        const resultStatus={high:'Above reference range',low:'Below reference range',normal:'Within reference range',unknown:'Range unavailable'}[resultFlag];
+        const resultColor={high:'#B42318',low:'#1849A9',normal:'#667085',unknown:'#FFFFFF'}[resultFlag];
         const near = changes.filter((c) => Math.abs(c.m - mm) <= 1).map((c) => ['Med change nearby', c.txt]);
         const enc = ACUTE.filter((e) => Math.abs(e.m - mm) <= 1).map((e) => ['Visit nearby', ENC[e.type][0] + ': ' + e.name + ' · ' + ML(e.m)]);
-        putDet(id, { t: l.name + ' · ' + v + ' ' + l.unit, c: outOf(l, v) ? '#B93815' : '#854A0E',
-          l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', l.ref + ' (' + l.unit + ')'], ['Status', outOf(l, v) ? 'Out of range' : (l.hi !== undefined || l.lo !== undefined ? 'In range' : 'Reference range not provided')], ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
+        putDet(id, { t: l.name + ' · ' + v + ' ' + l.unit, c: resultFlag==='unknown'?'#667085':resultColor,
+          l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', (l.ref || 'Not supplied') + ' (' + l.unit + ')'], ['Status', resultStatus], ['Interpretation basis', recordedFlag && recordedFlag!=='unknown' ? 'Recorded interpretation' : rangeFlag!=='unknown' ? 'Recorded numeric reference limit(s)' : 'No usable reference information'], ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
           n: near.length || enc.length ? T('Nearby items (±1 month) shown for timing only.', 'Things that happened around the same time are listed. That doesn’t mean one caused the other.') : '' }, 'lab:' + k);
-        return Object.assign(dotBase(id, left, 14, '#EAAA08', l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + (outOf(l, v) ? 'Out of range (' + l.ref + ')' : (l.hi !== undefined || l.lo !== undefined ? 'In range (' + l.ref + ')' : 'Reference range not provided'))),
-          { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, border: '1.5px solid #fff' });
+        return Object.assign(dotBase(id, left, 14, resultColor, l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + resultStatus + (l.ref && l.ref!=='Not supplied' ? ' ('+l.ref+')' : '')),
+          { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, radius:resultFlag==='high'||resultFlag==='low'?'1px':'50%', rot:resultFlag==='high'?'45deg':'0deg', border:resultFlag==='unknown'?'1.5px solid #667085':'1.5px solid #fff' });
       });
       const summaryId = 'lab-summary:' + ctx + ':' + k;
       const lastDate = l.vals[l.vals.length - 1];
       putDet(summaryId, {t:l.name,c:'#854A0E',l:[['Latest result',last+(l.unit?' '+l.unit:'')],['Latest recorded',ML(MI(lastDate[0],lastDate[1]))],['Reference range',l.ref || 'Not supplied']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName]] : []).concat(l.code ? [['Test code',l.code]] : []),n:'Select a result on the timeline for its individual details.'}, 'lab:'+k);
       return R(Object.assign({ isLab: true, h: 40, bg: '#FFFFFF', label: shortLabName, fullLabel: l.name === fullLabName ? fullLabName : l.name + ' — ' + fullLabName, labNamePick:pick(summaryId), labNameAria:'View test details for '+(l.sourceName || l.name), color: '#101828', hasSub: true, sub: (P ? 'Latest: ' : 'Latest ') + last + (P ? '' : flagOf(l, last)) + (l.unit ? ' ' + l.unit : '') + (limits.length ? ' · ' + limits.map(x=>x.label).join(' · ') : ''), subColor: outOf(l, last) ? '#B93815' : '#475467',
-        dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: limits.map(x=>({top:yOf(x.value),label:x.label,title:x.title})), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
+        dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: [], encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
     };
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
     // Display only: retain original medication identity and source orders.
@@ -1283,7 +1288,7 @@ class Component extends DCLogic {
       if(recStart>=0){
         const records=displayRows.splice(recStart+1);
         const categories=[
-          ['Labs and vitals',records.filter(r=>r.isLab),[item('Test result / trend','width:26px;height:10px;color:#CA8504;font-weight:800','━●━')]],
+          ['Labs and vitals',records.filter(r=>r.isLab),[item('Above range',diamond('#B42318','#B42318')),item('Within range',circle('#667085','#667085')),item('Below range','width:10px;height:10px;border-radius:1px;background:#1849A9;border:1px solid #1849A9'),item('Range unavailable',circle('#FFFFFF','#667085')),item('Result trend','width:22px;height:2px;background:#98A2B3')]],
           ['Procedures and studies',records.filter(r=>r.isStudy),[item('Study / procedure',circle('#98A2B3','#667085'))]],
           ['Patient contributions',records.filter(r=>!r.isLab&&!r.isStudy&&r.color==='#C11574'),[item('Patient-reported information',circle('#C11574','#C11574'))]]
         ];
