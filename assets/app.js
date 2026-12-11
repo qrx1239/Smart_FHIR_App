@@ -856,7 +856,7 @@ class Component extends DCLogic {
       const summaryId = 'lab-summary:' + ctx + ':' + k;
       const lastDate = l.vals[l.vals.length - 1];
       putDet(summaryId, {t:l.name,c:'#854A0E',l:[['Latest result',last+(l.unit?' '+l.unit:'')],['Latest recorded',ML(MI(lastDate[0],lastDate[1]))],['Reference range',l.ref || 'Not supplied']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName]] : []).concat(l.code ? [['Test code',l.code]] : []),n:'Select a result on the timeline for its individual details.'}, 'lab:'+k);
-      return R(Object.assign({ isLab: true, h: 40, bg: '#FEFBE8', label: shortLabName, fullLabel: l.name === fullLabName ? fullLabName : l.name + ' — ' + fullLabName, labNamePick:pick(summaryId), labNameAria:'View test details for '+(l.sourceName || l.name), color: '#101828', hasSub: true, sub: (P ? 'Latest: ' : 'Latest ') + last + (P ? '' : flagOf(l, last)) + (l.unit ? ' ' + l.unit : '') + (limits.length ? ' · ' + limits.map(x=>x.label).join(' · ') : ''), subColor: outOf(l, last) ? '#B93815' : '#475467',
+      return R(Object.assign({ isLab: true, h: 40, bg: '#FFFFFF', label: shortLabName, fullLabel: l.name === fullLabName ? fullLabName : l.name + ' — ' + fullLabName, labNamePick:pick(summaryId), labNameAria:'View test details for '+(l.sourceName || l.name), color: '#101828', hasSub: true, sub: (P ? 'Latest: ' : 'Latest ') + last + (P ? '' : flagOf(l, last)) + (l.unit ? ' ' + l.unit : '') + (limits.length ? ' · ' + limits.map(x=>x.label).join(' · ') : ''), subColor: outOf(l, last) ? '#B93815' : '#475467',
         dots, pts: dots.map((d) => d.left + ',' + d.cy).join(' '), refLines: limits.map(x=>({top:yOf(x.value),label:x.label,title:x.title})), encLines: ACUTE.filter((e) => inR(e.m)).map((e) => ({ left: pos(e.m), color: ENC[e.type][1] })), badge: badgeFor('lab:' + k, ctx), pop: popFor('lab:' + k, ctx), domId: 'row-' + ctx + '-lab-' + k }, rel || {}));
     };
     const TAG = { off: ['Off-label', 'background:#F4EBFF;color:#53389E'], hand: ['Added by hand', 'background:#F2F4F7;color:#344054'], linked: ['Linked here', 'background:#EEF4FF;color:#3538CD'], pat: ['Patient-reported', 'background:#FCE7F6;color:#C11574'] };
@@ -1288,7 +1288,7 @@ class Component extends DCLogic {
           ['Patient contributions',records.filter(r=>!r.isLab&&!r.isStudy&&r.color==='#C11574'),[item('Patient-reported information',circle('#C11574','#C11574'))]]
         ];
         const assigned=new Set(categories.flatMap(g=>g[1]));
-        for(const [label,items,entries] of categories)if(items.length){displayRows.push({isRecordSubhead:true,isLine:false,label},...items);if(items.some(r=>(r.dots||[]).length||r.pts))displayRows.push(legendRow(entries));}
+        for(const [label,items,entries] of categories)if(items.length){displayRows.push({isRecordSubhead:true,isLine:false,label,recordSubkind:label==='Labs and vitals'?'labs':label==='Procedures and studies'?'procedures':'contributions'},...items);if(items.some(r=>(r.dots||[]).length||r.pts))displayRows.push(legendRow(entries));}
         displayRows.push(...records.filter(r=>!assigned.has(r)));
       }
       let sectionAccent='';
