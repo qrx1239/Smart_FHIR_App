@@ -962,11 +962,15 @@ class Component extends DCLogic {
         const canReview = P && !gap && !admin && (window.HTT_RECORD ? s === reviewSeg : !disp);
         const needConf = window.HTT_RECORD ? canReview && (!cst || cst === 'unsure') : canReview && s === lastSeg && ((!cst && medActive && !b) || cst === 'unsure');
         const dotBg = '#FFF1B8', dotBorder = '#B58A14';
+        const stoppedSupply = ['stopped','cancelled'].includes(sourceStatus) || (s===reviewSeg && (cst==='no' || PE?.status==='stopped'));
+        const supplyColor = stoppedSupply ? '#FEE4E2' : '#CDEBDD';
+        const supplyInk = stoppedSupply ? '#912018' : '#166344';
+        const supplyBorder = stoppedSupply ? '1px solid #C94B4B' : '1px solid #23835D';
         return Object.assign({ left, width, mid: Math.round((left + width / 2) * 10) / 10, needConf, dotBg, dotBorder, reviewMarkStyle: orderMark && d.directionsChange ? 'transform:rotate(-45deg);top:0;left:0' : '', padL: needConf ? 20 : 8, aria: tip.replace(/\n/g, ', ') + (needConf ? ', Needs your review' : ''),
           pick: () => { pick(id)(); if (canReview) this.setState({ confPop: ctx + '|' + name, editPop: null, cf: { ans: '', reason: '', detail: '' }, cfErr: '', mTab: 'timeline' }); }, label: !orderMark && displaySig && width >= Math.max(4,displaySig.length * 0.95) ? displaySig : '', orderCaption: false, caption: displaySig, sourceName:name, sourceId:id, isSupply:(disp && !!d.hasSupply)||admin, isOrderMarker:orderMark, isDoseChange:orderMark&&!!d.directionsChange, isAdministration:admin, markerStyle:orderMark ? (needConf && !d.directionsChange ? 'width:16px;height:16px;border-radius:50%;transform:translate(-50%,0);padding:0;min-width:0;overflow:visible' : d.directionsChange?'width:12px;height:12px;border-radius:2px;transform:translate(-50%,1px) rotate(45deg);padding:0;min-width:0':'width:12px;height:12px;border-radius:50%;transform:translate(-50%,1px);padding:0;min-width:0') : admin?'border-radius:4px':'', actualRight:right, captionAlign: left > 65 ? 'right: ' + (100-left) + '%; transform: translateX(-6px)' : 'left: ' + left + '%; transform: translateX(6px)', barTop:8,barHeight:22,barDisplay:'block',captionTop:8,
           shadow: (near(sm) || (b && near(em))) ? '0 0 0 2px #fff, 0 0 0 5px ' + BRICK : 'none',
-          bg: orderMark && needConf && !d.directionsChange ? '#FFF1B8' : orderMark && d.directionsChange ? '#FEF0C7' : admin ? '#BFE5DF' : disp&&d.hasSupply ? '#D5E5FA' : orderMark ? '#F2F4F7' : gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
-          fg: orderMark&&d.directionsChange ? '#93370D' : admin ? '#0F5C55' : disp&&d.hasSupply ? '#1849A9' : orderMark ? '#344054' : neutral ? '#475569' : active ? '#067647' : '#912018', border: orderMark && needConf && !d.directionsChange ? '1px solid #B58A14' : orderMark&&d.directionsChange ? '1px solid #DC6803' : admin ? '1px solid #0F766E' : disp&&d.hasSupply ? '1px solid #1849A9' : orderMark ? '1px solid #667085' : gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (needConf ? '\nSome medication information needs your review. Click here to review or update it.' : '')));
+          bg: orderMark && needConf && !d.directionsChange ? '#FFF1B8' : orderMark && d.directionsChange ? '#FEF0C7' : admin ? '#BFE5DF' : disp&&d.hasSupply ? supplyColor : orderMark ? '#F2F4F7' : gap ? 'repeating-linear-gradient(45deg,#D0D5DD 0 4px,#fff 4px 8px)' : neutral ? '#E2E8F0' : man ? (active ? '#F6FEF9' : '#FEF3F2') : active ? '#ABEFC6' : '#FEE4E2',
+          fg: orderMark&&d.directionsChange ? '#93370D' : admin ? '#0F5C55' : disp&&d.hasSupply ? supplyInk : orderMark ? '#344054' : neutral ? '#475569' : active ? '#067647' : '#912018', border: orderMark && needConf && !d.directionsChange ? '1px solid #B58A14' : orderMark&&d.directionsChange ? '1px solid #DC6803' : admin ? '1px solid #0F766E' : disp&&d.hasSupply ? supplyBorder : orderMark ? '1px solid #667085' : gap ? (AV ? '2px solid #7F56D9' : '1px solid #98A2B3') : AV ? '2px solid #7F56D9' : pe ? '2px solid #DD2590' : neutral ? '1px solid #94A3B8' : man ? (active ? '2px dashed #079455' : '2px dashed #D92D20') : active ? '1px solid #47CD89' : '1px solid #F97066' }, hover(ctx + '-' + id, left + width / 2, tip + (needConf ? '\nSome medication information needs your review. Click here to review or update it.' : '')));
       }).filter(Boolean);
       // Source orders remain discrete dated markers. Show a single caption per row,
       // with the reconciled regimen clearly identified rather than overwriting past orders.
@@ -1253,6 +1257,38 @@ class Component extends DCLogic {
         if(keep && group.medHasSupply && !keep.reportedCaption && !keep.isDoseChange)keep.orderCaption=false;
         for(const seg of segments){if(seg.barTop==null)seg.barTop=4; if(seg.barHeight==null)seg.barHeight=14;seg.captionTop=4+Math.max(1,lanes.length)*18;}
         group.segs=segments;group.h=Math.max(30,Math.max(1,lanes.length)*18+8+(keep?.orderCaption?18:0));
+      }
+      const legendRow = entries => ({isLocalLegend:true,isLine:false,legendEntries:entries});
+      const item = (label,style,mark='')=>({label,style,mark});
+      const swatch=(bg,border)=>'width:24px;height:10px;border-radius:4px;background:'+bg+';border:1px solid '+border;
+      const circle=(bg,border)=>'width:12px;height:12px;border-radius:50%;background:'+bg+';border:1px solid '+border;
+      const diamond=(bg,border)=>'width:10px;height:10px;border-radius:2px;transform:rotate(45deg);background:'+bg+';border:1px solid '+border;
+      const medRowsHere=displayRows.filter(r=>r.medSourceName);
+      const visibleSegs=medRowsHere.flatMap(r=>r.segs||[]).filter(x=>!x.hideBar&&x.barDisplay!=='none');
+      const ml=[];
+      if(visibleSegs.some(x=>['#CDEBDD','#ABEFC6','#F6FEF9'].includes(x.bg)))ml.push(item('Recorded supply / taking reported',swatch('#CDEBDD','#23835D')));
+      if(visibleSegs.some(x=>['#FEE4E2','#FEF3F2'].includes(x.bg)))ml.push(item('Discontinued',swatch('#FEE4E2','#C94B4B')));
+      if(visibleSegs.some(x=>x.needConf))ml.push(item('Needs your review',circle('#FFF1B8','#B58A14')+';color:#805600;font-weight:800','!'));
+      if(visibleSegs.some(x=>x.isDoseChange))ml.push(item('Directions changed',diamond('#FEF0C7','#DC6803')));
+      if(visibleSegs.some(x=>x.isOrderMarker&&!x.isDoseChange&&!x.needConf))ml.push(item('Medication order',circle('#F2F4F7','#667085')));
+      if(visibleSegs.some(x=>x.isAdministration))ml.push(item('Recorded administration',swatch('#BFE5DF','#0F766E')));
+      if(visibleSegs.some(x=>x.bg==='#E2E8F0'))ml.push(item('Status not recorded',swatch('#E2E8F0','#94A3B8')));
+      if(visibleSegs.some(x=>String(x.bg).includes('repeating-linear-gradient')))ml.push(item('Treatment gap',swatch('#F2F4F7','#98A2B3')));
+      const eventEnd=displayRows.findIndex(r=>r.isSec||r.isMedicationEnd||r.isRecSec);
+      if(eventEnd>=0&&eventRows.some(r=>(r.dots||[]).length)){const entries=[];if(eventRows.some(r=>r.ptEncSub&&(r.dots||[]).length))entries.push(item('Visit',circle('#E8A29B','#E8A29B')));if(eventRows.some(r=>!r.ptEncSub&&(r.dots||[]).length))entries.push(item('Condition milestone',diamond('#1849A9','#1849A9')));if(entries.length)displayRows.splice(eventEnd,0,legendRow(entries));}
+      const medEnd=displayRows.findIndex(r=>r.isMedicationEnd);
+      if(medEnd>=0&&ml.length)displayRows.splice(medEnd+1,0,legendRow(ml));
+      const recStart=displayRows.findIndex(r=>r.isRecSec);
+      if(recStart>=0){
+        const records=displayRows.splice(recStart+1);
+        const categories=[
+          ['Labs and vitals',records.filter(r=>r.isLab),[item('Test result / trend','width:26px;height:10px;color:#CA8504;font-weight:800','━●━')]],
+          ['Procedures and studies',records.filter(r=>r.isStudy),[item('Study / procedure',circle('#98A2B3','#667085'))]],
+          ['Patient contributions',records.filter(r=>!r.isLab&&!r.isStudy&&r.color==='#C11574'),[item('Patient-reported information',circle('#C11574','#C11574'))]]
+        ];
+        const assigned=new Set(categories.flatMap(g=>g[1]));
+        for(const [label,items,entries] of categories)if(items.length){displayRows.push({isRecordSubhead:true,isLine:false,label},...items);if(items.some(r=>(r.dots||[]).length||r.pts))displayRows.push(legendRow(entries));}
+        displayRows.push(...records.filter(r=>!assigned.has(r)));
       }
       const medHeader=displayRows.find(r=>r.isSec);
       if(medHeader && window.HTT_RECORD)medHeader.label='Medicines ('+grouped.size+')';
