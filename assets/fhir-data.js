@@ -399,7 +399,9 @@
             ref: range.text || [lo != null ? '≥ ' + lo : '', hi != null ? '≤ ' + hi : ''].filter(Boolean).join('; ') || 'Not supplied', vals: []};
           labMap.set(signature, lab); labs.push(lab);
         }
-        lab.vals.push([at[0], at[1], q.value]);
+        const interpretationCodes=(c.interpretation || (c===r?r.interpretation:[]) || []).flatMap(x=>x.coding||[]).filter(x=>x.system==='http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation'||x.system==='http://hl7.org/fhir/v3/ObservationInterpretation').map(x=>x.code);
+        const flags=[...new Set(interpretationCodes.map(x=>['H','HH','HU','>'].includes(x)?'high':['L','LL','LU','<'].includes(x)?'low':x==='N'?'normal':null).filter(Boolean))];
+        lab.vals.push([at[0], at[1], q.value, flags.length===1?flags[0]:null]);
       }
     }
     testPicker.shortenSeries(labs);
