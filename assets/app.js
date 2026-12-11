@@ -58,7 +58,7 @@ class Component extends DCLogic {
     const target = reasonOpened ? reason : prompt;
     target.scrollIntoView({behavior:'auto',block:reasonOpened?'nearest':'start',inline:'nearest'});
   }
-  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true }; }
+  blank() { return { link: '', name: '', dose: '', source: 'Samples', start: '', stop: '', off: false, note: '', code: '', kind: 'Missing medicine', stopMed: '', approx: true, strength:'', qty:'', unit:'', customUnit:'', frequency:'', customFrequency:'', prn:false, unknownInstructions:false }; }
 
   buildData() {
     if (window.HTT_RECORD) return { dol: window.HTT_RECORD.patientData };
@@ -1406,9 +1406,16 @@ class Component extends DCLogic {
       const F = this.state.f, when = stamp(), isMed = F.kind === 'Missing medicine' || F.kind === 'Samples';
       if (F.kind === 'Why I stopped' && !F.stopMed) { this.setState({ fErr: 'Choose which medicine you stopped.' }); return; }
       if (!F.name.trim() && F.kind !== 'Why I stopped') { this.setState({ fErr: 'Tell us what you’re adding.' }); return; }
-      const at = parseM(F.start) || [2026, 12], id = 'pt' + Date.now();
+      const at = parseM(F.start), id = 'pt' + Date.now();
+      if (!at) { this.setState({fErr:'Choose an approximate or exact date.'}); return; }
+      const quantityValid = /^(?:\d+(?:\.\d+)?|\.\d+)$/.test(F.qty.trim()) && Number(F.qty)>0;
+      const unit = F.unit==='Other' ? F.customUnit.trim() : F.unit;
+      const frequency = F.frequency==='Other' ? F.customFrequency.trim() : F.frequency;
+      if(isMed && !F.unknownInstructions && (!F.strength.trim() || !quantityValid || !unit || (!frequency && !F.prn))) { this.setState({fErr:'Complete the highlighted medicine fields, or select that you do not know the instructions.'}); return; }
+      const reportedDose = [F.strength.trim(), quantityValid && unit ? F.qty.trim()+' '+unit : '', frequency, F.prn?'as needed':'', F.unknownInstructions?'Instructions incomplete — needs review':''].filter(Boolean).join(' · ');
+
       let newAdded = added, newReports = reports, ref, title;
-      if (isMed) { newAdded = added.concat([{ id, sec: secKey, link: '', name: F.name.trim(), dose: F.dose.trim(), source: F.kind === 'Samples' ? 'Samples' : 'Patient says they take it', start: F.start, stop: '', off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
+      if (isMed) { newAdded = added.concat([{ id, sec: secKey, link: '', name: F.name.trim(), dose: reportedDose, source: F.kind === 'Samples' ? 'Samples' : 'Patient says they take it', start: F.start, stop: '', off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
       else { const text = F.kind === 'Why I stopped' ? 'Stopped ' + F.stopMed + ': ' + (F.name.trim() || F.note.trim() || 'no reason given') : F.name.trim() + (F.note.trim() ? '. ' + F.note.trim() : '');
         newReports = reports.concat([{ id, sec: secKey, at, kind: F.kind, text, approx: !!F.approx, when, rm: id }]); ref = F.kind === 'Why I stopped' ? 'med:' + F.stopMed : 'rep:' + id; title = 'Patient added: ' + F.kind.toLowerCase(); }
       const h = { who: 'Patient', when, act: 'comment', text: F.kind + ': ' + (F.name.trim() || F.stopMed) + (F.note.trim() ? ' · ' + F.note.trim() : '') + (F.approx ? ' (date approximate)' : '') };
@@ -2088,6 +2095,19 @@ class Component extends DCLogic {
         };
         return [...new Set((lists[f.kind] || []).filter(x=>typeof x==='string' && x.trim()))].sort((a,b)=>a.localeCompare(b));
       })(),
+      contributionRequired: {
+        name:!f.name.trim(), start:!f.start, stopMed:!f.stopMed,
+        strength:!f.unknownInstructions&&!f.strength.trim(),
+        qty:!f.unknownInstructions&&!(Number(f.qty)>0),
+        unit:!f.unknownInstructions&&!f.unit,
+        customUnit:!f.unknownInstructions&&f.unit==='Other'&&!f.customUnit.trim(),
+        frequency:!f.unknownInstructions&&!f.frequency&&!f.prn,
+        customFrequency:!f.unknownInstructions&&f.frequency==='Other'&&!f.customFrequency.trim()&&!f.prn
+      },
+      contributionCustomUnit:f.unit==='Other', contributionCustomFrequency:f.frequency==='Other',
+      contributionUnits:['','Tablet(s)','Capsule(s)','mL','Injection(s)','Drop(s)','Puff(s)','Unit(s)','Patch(es)','Application(s)','Packet(s)','Scoop(s)','Spray(s)','Suppository','Lozenge(s)','Other'].map(v=>({v,label:v||'Select dosage form / unit'})),
+      contributionFrequencies:['','Once daily','Twice daily','Three times daily','Four times daily','Every 4 hours','Every 6 hours','Every 8 hours','Every 12 hours','Once weekly','Every other day','At bedtime','Every morning','With meals','Other'].map(v=>({v,label:v||'Select frequency'})),
+      onContributionStrength:setF('strength'), onContributionQty:setF('qty'), onContributionUnit:setF('unit'), onContributionCustomUnit:setF('customUnit'), onContributionFrequency:setF('frequency'), onContributionCustomFrequency:setF('customFrequency'), onContributionPrn:setF('prn',true), onContributionUnknown:setF('unknownInstructions',true),
       contributionDoseSuggestions: ['Once daily','Twice daily','Three times daily','Four times daily','Once weekly','Every other day','As needed','At bedtime','Every morning','With meals'],
       contributionNoteOptions: (({'Missing medicine':['Over-the-counter medicine','Prescribed by another doctor','Started recently'],'Samples':['Received samples from my doctor','Not filled at a pharmacy'],'Outside care':['Seen outside my usual health system','Results not available yet'],'Symptom':['Comes and goes','Getting worse','Getting better','Started after a medicine change'],'Why I stopped':['Discussed with my doctor','Have not discussed with my doctor yet']})[f.kind] || []).map(label=>({label,pick:()=>this.setState({f:Object.assign({},this.state.f,{note:[this.state.f.note,label].filter(Boolean).join('. ')})})})),
       contributionCategories: [
