@@ -317,3 +317,6 @@ button{font-family:inherit}
 
 /* Continuous left-edge accents distinguish the three timeline categories without shifting date columns. */
 [data-section-heading=events],[data-section-legend=events]{border-left:4px solid #54749E!important}[data-section-heading=medicines],[data-section-heading=records],[data-section-legend=medicines],[data-section-legend=records]{border-left:4px solid #719A98!important}.tlrow[data-section-accent=medicines]>.rowlbl,.tlrow[data-section-accent=records]>.rowlbl{border-left:4px solid #719A98!important}.tlrow[data-section-accent=events]>.rowlbl{border-left:4px solid #54749E!important}.htt-med-hint{border-left:4px solid #719A98}.htt-test-hint{border-left:4px solid #719A98}
+
+/* Horizontal separators between major timeline categories; keep existing vertical accents. */
+.htt-category-horizontal-divider{height:0;border-top:1px solid #98A2B3;margin:16px 16px 16px;flex:none}.htt-category-horizontal-divider+div{margin-top:0!important}
