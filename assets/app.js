@@ -1104,6 +1104,7 @@ class Component extends DCLogic {
       const hideFn = (ref) => () => { const current=this.state.hidden[pid] || {}; this.setState({hidden:setPid('hidden',Object.assign({},current,{[s.key]:[...new Set((current[s.key]||[]).concat(ref))]}))}); };
       const removable=(ref,label)=>({canRemoveView:true,removeView:hideFn(ref),removeAria:'Remove '+label+' from this view',canHide:false});
       const eventRow = row => Object.assign({}, row, {
+        eventRowKind:row.ptEncSub?'visit':'milestone',
         bg:'#EDF2F9', lblBg:'#EDF2F9', lblBorder:'4px solid #54749E', color:'#34475C', h:48,
         dots:(row.dots||[]).map(d=>{
           const size=Math.max(14,d.size+4);
