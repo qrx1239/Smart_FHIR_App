@@ -320,3 +320,6 @@ button{font-family:inherit}
 
 /* Horizontal separators between major timeline categories; keep existing vertical accents. */
 .htt-category-horizontal-divider{height:0;border-top:1px solid #98A2B3;margin:16px 16px 16px;flex:none}.htt-category-horizontal-divider+div{margin-top:0!important}
+
+/* Health records: distinct muted golden-yellow category theme. */
+[data-section-heading=records],[data-section-legend=records]{border-left-color:#C49A32!important}.tlrow[data-section-accent=records]>.rowlbl{border-left-color:#C49A32!important}.htt-test-hint{border-left-color:#C49A32!important}
