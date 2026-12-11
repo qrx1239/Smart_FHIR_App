@@ -773,7 +773,10 @@ class Component extends DCLogic {
         const dots = [...grouped].map(([mm,events])=>{
           const id=s.key+'-history-'+mm, left=pos(mm), title=events.map(e=>names[e.kind]).join(' / ');
           const lines=events.flatMap(e=>e.entries.flatMap(x=>[[names[e.kind],(x.detail ? x.detail+' · ' : '')+x.date+' · '+x.source+' · '+x.field],...(x.evidence?.length?[['Supporting record references',x.evidence.join(', ')]]:[])]));
-          const tip=ML(mm)+'\n'+events.flatMap(e=>e.entries.map(x=>names[e.kind]+(x.detail?': '+x.detail:''))).join('\n');
+          const concise = events.filter(e=>e.kind==='stage'||e.kind==='firstRecorded').flatMap(e=>e.entries.map(x=>String(x.detail||'').split(' → ').pop().trim())).filter(Boolean);
+          const diagnoses=events.flatMap(e=>e.entries.map(x=>x.diagnosis)).filter(Boolean);
+          const milestoneLabels=[...new Set(concise.length?concise:diagnoses.length?diagnoses:[s.name])];
+          const tip=milestoneLabels.slice(0,2).join(' / ')+'\n'+ML(mm);
           putDet(id,{t:title+' · '+ML(mm),c:'#1849A9',l:[['Condition',s.name],...lines],n:'These milestones are documented in the available records, not inferred by the app. A change in test results after a medication change does not establish cause. First documentation may not be when the condition began.'},'dx:'+s.key);
           const onsetOnly=events.every(e=>e.kind==='onset'), endedOnly=events.every(e=>e.kind==='ended');
           return Object.assign(dotBase(id,left,10,onsetOnly?'#fff':endedOnly?'#667085':'#1849A9',tip),{radius:'1px',rot:'45deg',border:onsetOnly?'2px solid #1849A9':'1.5px solid #fff'});
@@ -788,7 +791,7 @@ class Component extends DCLogic {
           l: [['Condition', s.name]].concat([['Source', DXSRC[src]], ['Provider', s.who || 'Not listed'], ['What happened', what]]).concat(first ? [['Actual onset', s.onset || 'Not recorded']] : []),
           n: first ? T('“First recorded” is the first time it appears in these records. It may not be the diagnosis or onset date.', 'This is the first time it shows up in your records. It may have started earlier.') : '' }, 'dx:' + s.key);
         if (!inR(mm)) return null;
-        return Object.assign(dotBase(id, left, first ? 10 : 8, P ? '#1849A9' : '#444CE7', (P ? 'Recorded at a visit' : DXSRC[src]) + ' · ' + ML(mm) + '\n' + (s.who || '') + '' + (first ? '\nFirst recorded' : '') + '\n' + what), { radius: P ? '1px' : (src === 'prob' ? '2px' : '50%'), rot: P ? '45deg' : '0deg', txt: '', border: '1.5px solid #fff' });
+        return Object.assign(dotBase(id, left, first ? 10 : 8, P ? '#1849A9' : '#444CE7', s.name + '\n' + ML(mm)), { radius: P ? '1px' : (src === 'prob' ? '2px' : '50%'), rot: P ? '45deg' : '0deg', txt: '', border: '1.5px solid #fff' });
       }).filter(Boolean);
       return R({ label: label || T('Diagnosis records', 'Condition milestones'), color: '#101828', bg: '#FFFFFF', domId: 'row-' + ctx + '-dx-' + s.key, dots, badge: badgeFor('dx:' + s.key, ctx), pop: popFor('dx:' + s.key, ctx), hasSub: dots.length === 0, sub: dots.length === 0 ? 'Nothing in this date range' : '' });
     };
