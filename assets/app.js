@@ -796,8 +796,9 @@ class Component extends DCLogic {
       const dots = ids.map((id) => IMGS[id]).filter((I) => I && inR(I.m)).map((I) => dotBase(I.id, pos(I.m), 8, '#667085', I.name + ' · ' + ML(I.m) + '\n' + (P ? I.plain : I.res)));
       const name=label || T('Imaging', 'Scans & imaging');
       const summaryId='imaging-summary:'+name+':'+ids.join(',');
-      putDet(summaryId,{t:name,c:'#475467',l:[['Recorded studies',String(ids.length)],['In selected dates',String(dots.length)],['Outside selected dates',String(ids.length-dots.length)]],n:'Select a marker on the timeline for its individual study details. Change the date range to see earlier studies.'},'img:'+ (ids.length===1?ids[0]:'all'));
-      return R(Object.assign({isStudy:true,label:name,fullLabel:name,labNamePick:pick(summaryId),labNameAria:'View study details for '+name,color:'#475467',bg:'#F9FAFB',dots,hasSub:false},rel||{}));
+      const education=P&&window.HTT_TEST_EDUCATION?window.HTT_TEST_EDUCATION.lookup({name}):null;
+      putDet(summaryId,{t:name,c:'#475467',l:[['Recorded studies',String(ids.length)],['In selected dates',String(dots.length)],['Outside selected dates',String(ids.length-dots.length)]].concat(education?[['What is this test?',education.text],['Education source',education.source]]:[]),n:'Select a marker on the timeline for its individual study details. Change the date range to see earlier studies.'},'img:'+ (ids.length===1?ids[0]:'all'));
+      return R(Object.assign({isStudy:true,label:name,fullLabel:name,labNamePick:pick(summaryId),labNameAria:'View study details for '+name,hasEducation:!!education,educationText:education?.text||'',educationId:'education-'+summaryId,educationSource:education?.source||'',color:'#475467',bg:'#F9FAFB',dots,hasSub:false},rel||{}));
     };
     const studyRow = (group,ctx,rel) => {
       const byMonth = new Map();
@@ -818,8 +819,9 @@ class Component extends DCLogic {
       });
       const shown=[...byMonth.values()].reduce((n,es)=>n+es.length,0);
       const summaryId='study-summary:'+ctx+':'+group.key;
-      putDet(summaryId,{t:group.label,c:'#475467',l:[['Recorded entries',String(group.entries.length)],['In selected dates',String(shown)],['Outside selected dates or undated',String(group.entries.length-shown)]],n:'Select a marker on the timeline for the recorded details. A procedure and a report may describe the same event. Change the date range to see earlier entries.'},'study:'+group.key);
-      return R(Object.assign({isStudy:true,label:group.label,fullLabel:group.label,labNamePick:pick(summaryId),labNameAria:'View study details for '+group.label,color:'#475467',bg:'#F9FAFB',dots,hasSub:false,domId:'row-'+ctx+'-study-'+group.key},rel||{}));
+      const education=P&&window.HTT_TEST_EDUCATION?window.HTT_TEST_EDUCATION.lookup({name:group.label}):null;
+      putDet(summaryId,{t:group.label,c:'#475467',l:[['Recorded entries',String(group.entries.length)],['In selected dates',String(shown)],['Outside selected dates or undated',String(group.entries.length-shown)]].concat(education?[['What is this test?',education.text],['Education source',education.source]]:[]),n:'Select a marker on the timeline for the recorded details. A procedure and a report may describe the same event. Change the date range to see earlier entries.'},'study:'+group.key);
+      return R(Object.assign({isStudy:true,label:group.label,fullLabel:group.label,labNamePick:pick(summaryId),labNameAria:'View study details for '+group.label,hasEducation:!!education,educationText:education?.text||'',educationId:'education-'+summaryId,educationSource:education?.source||'',color:'#475467',bg:'#F9FAFB',dots,hasSub:false,domId:'row-'+ctx+'-study-'+group.key},rel||{}));
     };
     const repRow = (list, label) => {
       const dots = list.map((r) => { const mm = MI(r.at[0], r.at[1]); return inR(mm) ? Object.assign(dotBase(r.id, pos(mm), 18, '#DD2590', 'Patient report · ' + r.kind + '\n' + (r.approx ? 'About ' : '') + ML(mm) + '\n' + r.text), { txt: 'P' }) : null; }).filter(Boolean);
@@ -859,7 +861,7 @@ class Component extends DCLogic {
         return Object.assign(dotBase(id, left, 14, resultColor, l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + resultStatus + (assessment.reference ? ' (general adult reference: '+assessment.reference+' '+l.unit+'; not laboratory-supplied)' : l.ref && l.ref!=='Not supplied' ? ' ('+l.ref+')' : '')),
           { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, radius:resultFlag==='high'||resultFlag==='low'?'1px':'50%', rot:resultFlag==='high'?'45deg':'0deg', border:resultFlag==='unknown'?'1.5px solid #667085':'1.5px solid #fff' });
       });
-      const education = P && window.HTT_TEST_EDUCATION ? window.HTT_TEST_EDUCATION.lookup(l) : null;
+      const education = P && window.HTT_TEST_EDUCATION ? window.HTT_TEST_EDUCATION.lookup({...l,displayName:shortLabName}) : null;
       const summaryId = 'lab-summary:' + ctx + ':' + k;
       const lastDate = l.vals[l.vals.length - 1];
       putDet(summaryId, {t:l.name,c:'#854A0E',l:[['Latest result',last+(l.unit?' '+l.unit:'')],['Latest recorded',ML(MI(lastDate[0],lastDate[1]))],['Reference range',l.ref || 'Not supplied']].concat(education ? [['What is this test?',education.text],['Education source',education.source]] : []).concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName]] : []).concat(l.code ? [['Test code',l.code]] : []),n:'Select a result on the timeline for its individual details.'}, 'lab:'+k);
