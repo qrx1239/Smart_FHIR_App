@@ -861,7 +861,7 @@ class Component extends DCLogic {
         putDet(id, { t: l.name + ' · ' + v + ' ' + l.unit, c: resultFlag==='unknown'?'#667085':resultColor,
           l: [['Date', ML(mm)], ['Result', v + ' ' + l.unit + (fl === ' H' ? ' (high)' : fl === ' L' ? ' (low)' : '')], ['Reference range', (l.ref || 'Not supplied') + ' (' + l.unit + ')'], ['Status', resultStatus], ['Interpretation basis', assessment.basis], ... (assessment.reference ? [['General reference',assessment.reference+' '+l.unit],['Reference source',assessment.source],['Reference URL',assessment.url]] : []), ['Source', k === 'lvef' ? 'Echo report (Observation from DiagnosticReport)' : 'Lab result (Observation)']].concat(l.sourceName && l.sourceName!==l.name ? [['Original test name',l.sourceName],['Test code',l.code || 'Not supplied']] : []).concat(near).concat(enc),
           n: near.length || enc.length ? T('Nearby items (±1 month) shown for timing only.', 'Things that happened around the same time are listed. That doesn’t mean one caused the other.') : '' }, 'lab:' + k);
-        return Object.assign(dotBase(id, left, 14, resultColor, l.name + (fullLabName !== l.name ? ' · ' + fullLabName : '') + ' ' + v + ' ' + l.unit + ' · ' + ML(mm) + '\n' + resultStatus + (assessment.reference ? ' (general adult reference: '+assessment.reference+' '+l.unit+'; not laboratory-supplied)' : l.ref && l.ref!=='Not supplied' ? ' ('+l.ref+')' : '')),
+        return Object.assign(dotBase(id, left, 14, resultColor, v + (l.unit ? ' '+String(l.unit).replace(/\{1\.73_m2\}/g,'1.73 m²') : '') + '\n' + ML(mm)),
           { size: 8, top: cy - 5.5, ml: -5.5, cy, tipTop: cy - 8, valTop: cy - 18, v: v + fl, showVal: false, radius:resultFlag==='high'||resultFlag==='low'?'1px':'50%', rot:resultFlag==='high'?'45deg':'0deg', border:resultFlag==='unknown'?'1.5px solid #667085':'1.5px solid #fff' });
       });
       const education = P && window.HTT_TEST_EDUCATION ? window.HTT_TEST_EDUCATION.lookup({...l,displayName:shortLabName}) : null;
@@ -1226,7 +1226,7 @@ class Component extends DCLogic {
         const annotate = (items, compact=false) => (items || []).map(item=>Object.assign({},item,{tip:(item.tip || '')+(compact?'':suffix),tipLink:compact?compactLink:'',aria:(item.aria || item.tip || '')+(compact?', '+compactLink:suffix.replace(/\n/g,', ')),pick:contextualPick(item.pick)}));
         return Object.assign({},r,{showGroupingInfo:false,showRelBadge:false,showRelDetails:false,
           fullLabel:(r.fullLabel || r.label || '')+suffix, labNamePick:contextualPick(r.labNamePick),
-          segs:annotate(r.segs,true), dots:annotate(r.dots), ticks:annotate(r.ticks,true)});
+          segs:annotate(r.segs,true), dots:r.isLab ? (r.dots||[]).map(item=>Object.assign({},item,{pick:contextualPick(item.pick)})) : annotate(r.dots), ticks:annotate(r.ticks,true)});
       });
       // Merge display rows only for the same recognized ingredient(s), route, form and release type.
       // Confirmation and edit keys continue to identify the exact original product.
