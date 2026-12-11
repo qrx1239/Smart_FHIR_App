@@ -323,3 +323,6 @@ button{font-family:inherit}
 
 /* Health records: distinct muted golden-yellow category theme. */
 [data-section-heading=records],[data-section-legend=records]{border-left-color:#C49A32!important}.tlrow[data-section-accent=records]>.rowlbl{border-left-color:#C49A32!important}.htt-test-hint{border-left-color:#C49A32!important}
+
+/* White laboratory plots; warm and cool subsection headings distinguish record types. */
+[data-record-subkind=labs]{background:#FAF1D6!important;color:#785A16!important;border-bottom:1px solid #E4CE91!important}[data-record-subkind=procedures]{background:#E9EDF2!important;color:#475467!important;border-bottom:1px solid #D0D5DD!important}.tlrow:has(>.rowlbl.compact-lab){background:#FFFFFF!important}.tlrow>.rowlbl.compact-lab{background:#FFFFFF!important}.tlrow:has(>.rowlbl.compact-study){background:#F9FAFB!important}.tlrow>.rowlbl.compact-study{background:#F9FAFB!important}
