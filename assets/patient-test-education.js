@@ -30,18 +30,28 @@ const entries=[
 [['3016-3'],['tsh','thyroid stimulating hormone'],'This test measures a hormone that helps control how your thyroid gland works.','https://medlineplus.gov/lab-tests/tsh-thyroid-stimulating-hormone-test/'],
 [['33762-6'],['nt-probnp','nt pro bnp','n-terminal pro b-type natriuretic peptide'],'This test measures a substance released by your heart when it is under extra stress.','https://medlineplus.gov/lab-tests/natriuretic-peptide-tests-bnp-nt-probnp/'],
 [['30934-4'],['bnp','b-type natriuretic peptide'],'This test measures a hormone released by your heart when it is under extra stress.','https://medlineplus.gov/lab-tests/natriuretic-peptide-tests-bnp-nt-probnp/'],
-[['10230-1','8807-0','18043-0'],['lvef','left ventricular ejection fraction','ejection fraction'],'This test shows how much blood the main pumping chamber of your heart pushes out with each beat.','https://www.heart.org/en/health-topics/heart-failure/diagnosing-heart-failure/ejection-fraction-heart-failure-measurement'],
+[['10230-1','8807-0','18043-0'],['lvef','left ventricular ejection fraction','ejection fraction','lv ejection fraction','left ventricular ejection fraction lvef','ejection fraction lvef','lv ejection fraction lvef','left ventricular ejection fraction percent','lvef percent'],'This measures the percentage of blood your heart’s main pumping chamber pushes out with each beat. It helps show how well your heart pumps blood.','https://www.heart.org/en/health-topics/heart-failure/diagnosing-heart-failure/ejection-fraction-heart-failure-measurement'],
 [['8310-5'],['body temperature','temperature'],'This measures how warm your body is.','https://medlineplus.gov/ency/article/002341.htm'],
 [['8867-4'],['heart rate','pulse'],'This measures how many times your heart beats in one minute.','https://medlineplus.gov/ency/article/003399.htm'],
 [['8480-6'],['systolic blood pressure'],'This is the top blood pressure number. It measures the pressure in your blood vessels when your heart beats.','https://medlineplus.gov/bloodpressure.html'],
 [['8462-4'],['diastolic blood pressure'],'This is the bottom blood pressure number. It measures the pressure in your blood vessels between heartbeats.','https://medlineplus.gov/bloodpressure.html'],
-[['59408-5','2708-6'],['oxygen saturation','spo2'],'This measures how much oxygen your blood is carrying.','https://medlineplus.gov/lab-tests/pulse-oximetry/']
+[['59408-5','2708-6'],['oxygen saturation','spo2'],'This measures how much oxygen your blood is carrying.','https://medlineplus.gov/lab-tests/pulse-oximetry/'],
+[[],['echocardiogram','echocardiography','transthoracic echocardiogram','transthoracic echocardiography','tte'],'This test uses sound waves to make pictures of your heart. It shows how your heart moves and pumps blood.','https://medlineplus.gov/ency/article/003869.htm'],
+[[],['electrocardiogram','ecg','ekg'],'This test records the electrical signals in your heart. It helps check your heart rate and rhythm.','https://medlineplus.gov/lab-tests/electrocardiogram/'],
+[[],['chest x ray','chest radiograph'],'This test uses a small amount of radiation to take pictures of your lungs, heart and chest.','https://medlineplus.gov/ency/article/003804.htm'],
+[[],['ct scan','computed tomography'],'This test uses X-rays and a computer to make detailed pictures of the inside of your body.','https://medlineplus.gov/ctscans.html'],
+[[],['mri','magnetic resonance imaging'],'This test uses a strong magnet and radio waves to make pictures of the inside of your body.','https://medlineplus.gov/mriscans.html'],
+[[],['ultrasound'],'This test uses sound waves to make pictures of the inside of your body.','https://medlineplus.gov/lab-tests/sonogram/']
 ];
 const normalize=s=>String(s||'').toLowerCase().replace(/\s*\((?:serum(?: or plasma)?|plasma|blood|serum\/plasma)\)\s*/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
 function lookup(test){
  const codes=(test.concept?.coding||[]).filter(x=>x.system==='http://loinc.org').map(x=>x.code);
  let match=entries.find(e=>e[0].some(c=>codes.includes(c)));
- if(!match&&!codes.length){const names=[test.sourceName,test.name].map(normalize).filter(Boolean);match=entries.find(e=>e[1].some(n=>names.includes(normalize(n))));}
+ if(!match){const names=[test.sourceName,test.name,test.displayName,...(test.concept?.coding||[]).map(x=>x.display)].map(normalize).filter(Boolean);
+   // Exact-name fallback for recognized terms; never use a right ventricular result as LVEF.
+   match=entries.find(e=>e[1].some(n=>names.includes(normalize(n))));
+   if(!match&&names.some(n=>!/(?:right ventricular|right ventricle|rvef|rv ejection)/.test(n)&&(/^(?:lv |left ventricular )?ejection fraction(?: |$)/.test(n)||/^lvef(?: |$)/.test(n))))match=entries.find(e=>e[1].includes('lvef'));
+ }
  return match?{text:match[2],source:match[3]}:null;
 }
 root.HTT_TEST_EDUCATION={lookup};
