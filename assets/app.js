@@ -1291,6 +1291,8 @@ class Component extends DCLogic {
         for(const [label,items,entries] of categories)if(items.length){displayRows.push({isRecordSubhead:true,isLine:false,label},...items);if(items.some(r=>(r.dots||[]).length||r.pts))displayRows.push(legendRow(entries));}
         displayRows.push(...records.filter(r=>!assigned.has(r)));
       }
+      let sectionAccent='';
+      for(const row of displayRows){if(row.isEventSec)sectionAccent='events';else if(row.isSec)sectionAccent='medicines';else if(row.isRecSec)sectionAccent='records';if(!row.isAxis)row.sectionAccent=sectionAccent;}
       const medHeader=displayRows.find(r=>r.isSec);
       if(medHeader && window.HTT_RECORD)medHeader.label='Medicines ('+grouped.size+')';
       return {
