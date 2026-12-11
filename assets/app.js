@@ -1306,7 +1306,7 @@ class Component extends DCLogic {
         histLabel: '+ Add medication',
         toggleHist: () => this.setState({ histOpen: histOn ? null : s.key, histQ: '', [openKey]:Object.assign({},this.state[openKey],{[pid]:Object.assign({},open,{[s.key]:true})}) }),
         addLabel: P ? '+ Add something we’re missing' : '+ Add a med to ' + s.name,
-        openForm: () => this.setState({ formFor: s.key, histOpen:null, fErr: '', f: Object.assign({}, BLANK) }),
+        openForm: () => this.setState({ formFor: s.key, histOpen:null, fErr: '', f: Object.assign({}, BLANK) }, () => { requestAnimationFrame(() => { const card = document.getElementById('card-'+s.key); const form = card && card.querySelector('.htt-contribution-form, .form'); if (!form) return; const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; form.scrollIntoView({behavior:reduced?'auto':'smooth',block:form.getBoundingClientRect().height > window.innerHeight-80?'start':'center',inline:'nearest'}); }); }),
         remove: () => this.setState({ conds: setPid('conds', conds.filter((c) => c.key !== s.key)), added: setPid('added', added.filter((a) => a.sec !== s.key)), formFor: null })
       };
     });
