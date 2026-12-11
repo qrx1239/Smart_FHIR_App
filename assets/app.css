@@ -226,7 +226,7 @@ button{font-family:inherit}
 .htt-contribution-form{background:#fff;border:1px solid #B5CFF5;padding:16px;gap:14px}
 .htt-contribution-header{display:flex;flex-direction:column;gap:4px;background:#E8F1FC;border-radius:8px;padding:12px 14px}
 .htt-contribution-categories{background:#F5F6F8;border:1px solid #E4E7EC;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.htt-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px}
+.htt-category-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
 .htt-category-choice{display:flex;align-items:center;text-align:left;gap:8px;background:#fff;border:1px solid #D0D5DD;border-radius:8px;padding:8px;min-height:45px;font:inherit;font-size:13px;font-weight:600;color:#173550;cursor:pointer}
 .htt-category-choice[data-theme=medicine]{--cat-color:#0F766E;--cat-bg:#D5F2EA}
 .htt-category-choice[data-theme=samples]{--cat-color:#6941C6;--cat-bg:#EDE4FA}
@@ -250,3 +250,11 @@ button{font-family:inherit}
 .htt-contribution-form .fld input::placeholder,.htt-contribution-form .fld textarea::placeholder{color:#667085;opacity:1}
 .htt-contribution-notice{background:#E8F1FC;color:#1849A9;border-radius:8px;padding:8px 10px;font-size:12px;margin:0}
 @media(prefers-reduced-motion:reduce){.htt-category-choice[aria-pressed=true] .htt-category-icon{animation:none}}
+
+/* Equal, centered contribution categories; wrap only when the panel is narrow. */
+.htt-contribution-categories{container-type:inline-size}
+.htt-category-choice{position:relative;flex-direction:column;justify-content:center;text-align:center;gap:6px;min-width:0;min-height:82px;padding:9px 7px}
+.htt-category-label{flex:none;line-height:1.2;overflow-wrap:anywhere}
+.htt-category-check{position:absolute;top:6px;right:7px}
+@container (max-width:480px){.htt-category-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.htt-category-choice{grid-column:span 2}.htt-category-choice:nth-child(n+4){grid-column:span 3}}
+@container (max-width:250px){.htt-category-grid{grid-template-columns:1fr}.htt-category-choice,.htt-category-choice:nth-child(n+4){grid-column:auto}}
