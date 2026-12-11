@@ -126,7 +126,7 @@
         if (!at) return;
         const key = kind + ':' + month(at);
         const item = historyByMonth.get(key) || {kind, at, entries: []};
-        const entry={date:value,source:'Condition/' + (source.id || 'unknown'),field,detail,evidence};
+        const entry={date:value,source:'Condition/' + (source.id || 'unknown'),field,detail,evidence,diagnosis:label(source.code,'')};
         if(!item.entries.some(x=>x.date===entry.date && x.detail===entry.detail)) item.entries.push(entry);
         historyByMonth.set(key,item);
       };
