@@ -2077,6 +2077,14 @@ class Component extends DCLogic {
       histSearchLbl: T('Search current and stopped medicines', 'Search your medicines'),
       histNote: T('Shows the medicine in this table only, for comparison. Its source, indication, dates, and review status stay the same. “Added to view” doesn’t mean it’s wrong, off-label, new, or patient-reported.', 'This only changes what this card shows. It doesn’t change your medical record.'),
       byLabel, f, fManual: !f.link, fErr: st.fErr, hasErr: !!st.fErr, linkOpts, stopOpts,
+      contributionCategories: [
+        ['Missing medicine','A missing medication','medicine','💊'],
+        ['Samples','Samples from my doctor','samples','🎁'],
+        ['Outside care','Care I got somewhere else','care','🏥'],
+        ['Symptom','A symptom','symptom','♥'],
+        ['Why I stopped','Why I stopped a medicine','stopped','⏸']
+      ].map(([value,label,theme,icon])=>({label,icon,theme,selected:String(f.kind===value),pick:()=>this.setState({f:Object.assign({},this.state.f,{kind:value})})})),
+      contributionTheme:({'Missing medicine':'medicine','Samples':'samples','Outside care':'care','Symptom':'symptom','Why I stopped':'stopped'})[f.kind]||'medicine',
       fStopKind: f.kind === 'Why I stopped', fMedKind: f.kind === 'Missing medicine' || f.kind === 'Samples', fWhatLabel: kindLbl[f.kind][0], fWhatPh: kindLbl[f.kind][1],
       onLink: setF('link'), onName: setF('name'), onDose: setF('dose'), onSource: setF('source'), onStart: setF('start'), onStop: setF('stop'),
       onOff: setF('off', true), onNote: setF('note'), onCode: setF('code'), onKind: setF('kind'), onStopMed: setF('stopMed'), onApprox: setF('approx', true),

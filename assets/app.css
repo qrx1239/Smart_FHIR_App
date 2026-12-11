@@ -221,3 +221,32 @@ button{font-family:inherit}
 
 /* Two-step SMART Health Link dialog: only the preview scrolls on desktop. */
 .htt-sharing-dialog{background:#fff;border-radius:16px;padding:20px;box-shadow:0 12px 40px rgba(16,24,40,.3);width:min(760px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}.htt-sharing-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}.htt-share-content{display:flex;flex-direction:column;gap:10px;min-height:0}.htt-share-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:14px;min-height:0}.htt-share-options,.htt-share-preview{display:flex;flex-direction:column;gap:7px;min-width:0;min-height:0}.htt-share-categories{display:flex;flex-direction:column;gap:5px}.htt-share-preview{background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px}.htt-share-preview-scroll{max-height:min(300px,42vh);overflow-y:auto;overflow-wrap:anywhere;min-height:80px;display:flex;flex-direction:column;gap:7px;padding-right:4px;overscroll-behavior:contain}.htt-share-footer{flex:none;display:flex;flex-direction:column;gap:8px;border-top:1px solid #E2E8F0;padding-top:10px;background:white}.htt-share-footer button:disabled{opacity:.55;cursor:not-allowed}.htt-share-ready{display:flex;flex-direction:column;gap:10px;max-width:420px;width:100%;margin:auto;min-width:0}.htt-share-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.htt-share-ready #htt-health-qr img,.htt-share-ready #htt-health-qr canvas{max-width:100%;height:auto}@media(max-width:600px),(max-height:560px){.htt-sharing-dialog{padding:14px;gap:9px}.htt-share-grid{grid-template-columns:1fr}.htt-share-categories{display:grid;grid-template-columns:1fr 1fr}.htt-share-categories .shared-diagnosis-note{grid-column:1/-1}.htt-share-preview-scroll{max-height:130px}.htt-share-footer{position:sticky;bottom:-14px;padding-bottom:4px}.htt-share-result-actions{grid-template-columns:1fr 1fr}}
+
+/* Patient contribution form: distinct visual categories, no continuous motion. */
+.htt-contribution-form{background:#fff;border:1px solid #B5CFF5;padding:16px;gap:14px}
+.htt-contribution-header{display:flex;flex-direction:column;gap:4px;background:#E8F1FC;border-radius:8px;padding:12px 14px}
+.htt-contribution-categories{background:#F5F6F8;border:1px solid #E4E7EC;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.htt-category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:7px}
+.htt-category-choice{display:flex;align-items:center;text-align:left;gap:8px;background:#fff;border:1px solid #D0D5DD;border-radius:8px;padding:8px;min-height:45px;font:inherit;font-size:13px;font-weight:600;color:#173550;cursor:pointer}
+.htt-category-choice[data-theme=medicine]{--cat-color:#0F766E;--cat-bg:#D5F2EA}
+.htt-category-choice[data-theme=samples]{--cat-color:#6941C6;--cat-bg:#EDE4FA}
+.htt-category-choice[data-theme=care]{--cat-color:#1849A9;--cat-bg:#DCE9FC}
+.htt-category-choice[data-theme=symptom]{--cat-color:#B54708;--cat-bg:#FFF0D5}
+.htt-category-choice[data-theme=stopped]{--cat-color:#A63D4B;--cat-bg:#FCE7E9}
+.htt-category-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:7px;background:var(--cat-bg);color:var(--cat-color)}
+.htt-category-svg{display:none}
+.htt-category-choice[data-theme=medicine] .htt-icon-medicine,.htt-category-choice[data-theme=samples] .htt-icon-samples,.htt-category-choice[data-theme=care] .htt-icon-care,.htt-category-choice[data-theme=symptom] .htt-icon-symptom,.htt-category-choice[data-theme=stopped] .htt-icon-stopped{display:block}
+.htt-category-label{flex:1}.htt-category-check{visibility:hidden;color:var(--cat-color);font-weight:750}
+.htt-category-choice[aria-pressed=true]{border-color:var(--cat-color);background:var(--cat-bg);box-shadow:inset 0 0 0 1px var(--cat-color)}
+.htt-category-choice[aria-pressed=true] .htt-category-check{visibility:visible}
+.htt-category-choice[aria-pressed=true] .htt-category-icon{animation:htt-category-pop .32s ease-out}
+@keyframes htt-category-pop{0%{transform:scale(.85)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
+.htt-category-choice:focus-visible{outline:2px solid #1849A9;outline-offset:2px}
+.htt-contribution-form[data-category=medicine] .htt-contribution-header{background:#D5F2EA}
+.htt-contribution-form[data-category=samples] .htt-contribution-header{background:#EDE4FA}
+.htt-contribution-form[data-category=care] .htt-contribution-header{background:#DCE9FC}
+.htt-contribution-form[data-category=symptom] .htt-contribution-header{background:#FFF0D5}
+.htt-contribution-form[data-category=stopped] .htt-contribution-header{background:#FCE7E9}
+.htt-contribution-form .fld input::placeholder,.htt-contribution-form .fld textarea::placeholder{color:#667085;opacity:1}
+.htt-contribution-notice{background:#E8F1FC;color:#1849A9;border-radius:8px;padding:8px 10px;font-size:12px;margin:0}
+@media(prefers-reduced-motion:reduce){.htt-category-choice[aria-pressed=true] .htt-category-icon{animation:none}}
