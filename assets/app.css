@@ -314,3 +314,6 @@ button{font-family:inherit}
 
 /* Patient identity and share area have no vertical separator. */
 .htt-tight-header .htt-header-identity,.htt-tight-header .htt-compact-header-bottom,.htt-tight-header .htt-compact-share-cell,.htt-tight-header .htt-inline-records{border-left:none!important;border-right:none!important}
+
+/* Continuous left-edge accents distinguish the three timeline categories without shifting date columns. */
+[data-section-heading=events],[data-section-legend=events]{border-left:4px solid #54749E!important}[data-section-heading=medicines],[data-section-heading=records],[data-section-legend=medicines],[data-section-legend=records]{border-left:4px solid #719A98!important}.tlrow[data-section-accent=medicines]>.rowlbl,.tlrow[data-section-accent=records]>.rowlbl{border-left:4px solid #719A98!important}.tlrow[data-section-accent=events]>.rowlbl{border-left:4px solid #54749E!important}.htt-med-hint{border-left:4px solid #719A98}.htt-test-hint{border-left:4px solid #719A98}
