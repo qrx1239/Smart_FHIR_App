@@ -258,3 +258,6 @@ button{font-family:inherit}
 .htt-category-check{position:absolute;top:6px;right:7px}
 @container (max-width:480px){.htt-category-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.htt-category-choice{grid-column:span 2}.htt-category-choice:nth-child(n+4){grid-column:span 3}}
 @container (max-width:250px){.htt-category-grid{grid-template-columns:1fr}.htt-category-choice,.htt-category-choice:nth-child(n+4){grid-column:auto}}
+
+/* Structured patient-reported medication fields */
+.htt-structured-contribution{display:flex;flex-direction:column;gap:8px}.htt-required-hint{font-size:12px;color:#475467;margin:0}.htt-med-entry-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}.htt-med-entry-grid .fld{min-width:0}.htt-contribution-form [data-needs-info=true]{background:#FFF9E6!important;border-color:#DCCB91!important}.htt-med-entry-checks{display:flex;flex-wrap:wrap;gap:10px;grid-column:1/-1}.htt-contribution-checkbox{display:flex;align-items:center;gap:7px;font-size:13px}.htt-contribution-checkbox input{width:18px;height:18px}@media(max-width:650px){.htt-med-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:380px){.htt-med-entry-grid{grid-template-columns:1fr}}
