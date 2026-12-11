@@ -1259,7 +1259,7 @@ class Component extends DCLogic {
         group.segs=segments;group.h=Math.max(30,Math.max(1,lanes.length)*18+8+(keep?.orderCaption?18:0));
       }
       const legendRow = entries => ({isLocalLegend:true,isLine:false,legendEntries:entries});
-      const item = (label,style,mark='')=>({label,style,mark});
+      const item = (label,style,mark='')=>({label,style,mark,isVisit:label==='Visit',notVisit:label!=='Visit'});
       const swatch=(bg,border)=>'width:24px;height:10px;border-radius:4px;background:'+bg+';border:1px solid '+border;
       const circle=(bg,border)=>'width:12px;height:12px;border-radius:50%;background:'+bg+';border:1px solid '+border;
       const diamond=(bg,border)=>'width:10px;height:10px;border-radius:2px;transform:rotate(45deg);background:'+bg+';border:1px solid '+border;
