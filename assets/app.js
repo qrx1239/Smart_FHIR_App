@@ -56,11 +56,8 @@ class Component extends DCLogic {
       const detailPanel=pane.querySelector('.htt-sidebar-record-detail');
       const target=detail?.kind==='allergy'&&review?review:detail&&detailPanel?detailPanel:null;
       if(target){
-        const p=pane.getBoundingClientRect(), t=target.getBoundingClientRect();
-        // Keep the beginning visible for long content; center shorter content.
-        const inset=Math.max(10,(pane.clientHeight-t.height)/2);
-        const top=Math.max(0,pane.scrollTop+t.top-p.top-inset);
-        pane.scrollTo({top,behavior});
+        // Native scrolling handles both the nested pane and the outer page.
+        target.scrollIntoView({behavior,block:'center',inline:'nearest'});
       }else if(!this.state.editPop&&!this.state.confPop&&this.state.formFor!=='__medication_list__'){
         pane.scrollTo({top:0,behavior});
       }
@@ -1791,7 +1788,12 @@ class Component extends DCLogic {
     const firstOf = (c) => { const ms = (c.dx || []).map((d) => MI(d[0][0], d[0][1])).sort((a, b) => a - b); return ms.length ? ms[0] : null; };
     const labFlag = (L, v) => (L.hi != null && v > L.hi ? 'High' : L.lo != null && v < L.lo ? 'Low' : '');
     const lastVal = (L) => L.vals[L.vals.length - 1];
-    const openSD = (kind, id) => () => this.setState({ sDet: { kind, id }, rTab: 'meds' });
+    const openSD = (kind, id) => () => this.setState({ sDet: { kind, id }, rTab: 'meds' },()=>{
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        const target=document.querySelector(kind==='allergy'?'.htt-allergy-review':'.htt-sidebar-record-detail');
+        if(target)target.scrollIntoView({behavior:'smooth',block:'center',inline:'nearest'});
+      }));
+    });
     const TAGS = { warn: 'background:#FFFAEB;color:#B54708;border:1px solid #FEDF89' };
     const head = (label) => ({ isHead: true, isItem: false, label });
     const item = (o) => Object.assign({ isHead: false, isItem: true, hasTag: !!o.tag, tag: o.tag || '', tagStyle: o.tagStyle || '', edge: o.edge || '#D0D5DD' }, o);
