@@ -52,8 +52,8 @@
   const schedules = [
     ['once a day', ['daily', 'qd', 'q.d.', 'once daily', 'every day', 'q24h', 'every 24 hours']],
     ['twice a day', ['bid', 'b.i.d.', 'twice daily', '2 times a day']],
-    ['three times a day', ['tid', 't.i.d.', '3 times a day']],
-    ['four times a day', ['qid', 'q.i.d.', '4 times a day']],
+    ['three times a day', ['tid', 't.i.d.', '3 times a day', 'three times daily', '3 times daily']],
+    ['four times a day', ['qid', 'q.i.d.', '4 times a day', 'four times daily', '4 times daily']],
     ['every morning', ['qam', 'q.a.m.', 'in the morning']],
     ['every evening', ['qpm', 'q.p.m.', 'in the evening']],
     ['at bedtime', ['qhs', 'q.h.s.', 'nightly', 'every night']],
