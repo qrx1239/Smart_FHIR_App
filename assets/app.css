@@ -372,3 +372,19 @@ button{font-family:inherit}
 .htt-sidebar-med-form .htt-contribution-notice{font-size:11px;line-height:1.25;padding:4px 6px}
 .htt-sidebar-med-form .htt-sidebar-med-actions{position:sticky;bottom:0;background:white;z-index:3;padding:5px 0;box-shadow:0 -3px 6px #fff}
 .htt-sidebar-med-form .htt-sidebar-med-actions button{padding:6px 10px;min-height:32px}
+
+/* Explicit calendar controls for historical dates. */
+.htt-date-picker{position:relative;min-width:0;width:100%;font-weight:400}
+.htt-date-picker .htt-date-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;padding:6px 9px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;color:#101828;font:inherit;text-align:left;cursor:pointer;box-sizing:border-box}
+.htt-sidebar-med-form .htt-date-trigger{min-height:30px;padding:4px 7px;font-size:14px}
+.htt-date-calendar{background:#fff;border:1px solid #CBD5E1;border-radius:9px;padding:8px;margin-top:4px;box-shadow:0 4px 16px #152b4520;box-sizing:border-box;width:100%;min-width:0;color:#173550}
+.htt-date-nav{display:grid;grid-template-columns:25px minmax(0,1.4fr) minmax(0,1fr) 25px;gap:4px;align-items:center;margin-bottom:5px}
+.htt-date-calendar button,.htt-date-calendar select{font-family:inherit;font-size:12px;min-height:28px;border:1px solid #D0D5DD;border-radius:5px;background:white;color:#173550;cursor:pointer;padding:2px 3px;box-sizing:border-box;min-width:0}
+.htt-date-calendar .htt-date-nav select{min-height:28px;font-size:12px;padding:2px 3px}
+.htt-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.htt-date-grid .htt-date-weekday{font-size:11px;font-weight:600;padding:3px 0}
+.htt-date-grid button{border-color:transparent}
+.htt-date-grid button:hover,.htt-date-grid button:focus-visible{background:#E5EFFC}
+.htt-date-grid button.selected{background:#1849A9;color:white}
+.htt-date-footer{display:flex;justify-content:space-between;margin-top:5px}
+.htt-date-footer button{padding:3px 8px}
