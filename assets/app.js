@@ -39,21 +39,17 @@ class Component extends DCLogic {
   componentDidUpdate() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); }
   scrollToAddMedication() {
     if (typeof document === 'undefined') return;
-    const form = Array.from(document.querySelectorAll('.htt-sidebar-med-form')).find(el => el.getClientRects().length > 0);
+    const visibleForm = () => Array.from(document.querySelectorAll('.htt-sidebar-med-form')).find(el => el.getClientRects().length > 0);
+    const form = visibleForm();
     if (!form) { this.lastAddMedicationForm = null; return; }
     if (this.lastAddMedicationForm === form) return;
     this.lastAddMedicationForm = form;
-    requestAnimationFrame(() => {
-      if (!form.isConnected || this.lastAddMedicationForm !== form) return;
+    setTimeout(() => {
+      const target = visibleForm();
+      if (!target || this.state.formFor !== '__medication_list__') return;
       const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const pane = form.closest('.sidescroll');
-      if (pane && pane.clientHeight > 0) {
-        const top = form.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
-        pane.scrollTo({top: Math.max(0, top - Math.max(8,(pane.clientHeight-form.offsetHeight)/2)), behavior: reduced ? 'auto' : 'smooth'});
-      } else {
-        form.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: form.offsetHeight > window.innerHeight ? 'start' : 'center', inline: 'nearest'});
-      }
-    });
+      target.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'center', inline: 'nearest'});
+    }, 100);
   }
   scrollToReviewPrompt() {
     if (typeof document === 'undefined') return;
