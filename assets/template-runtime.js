@@ -25,6 +25,28 @@
     return o;
   }
   function kids(list, sc){ var out = []; for (var i = 0; i < list.length; i++){ var r = node(list[i], sc); if (Array.isArray(r)) out.push.apply(out, r); else if (r != null) out.push(r); } return out; }
+
+  class DatePicker extends PComponent {
+    constructor(p){super(p);this.state={open:false,y:2026,m:0};this.outside=e=>{if(this.root&&!this.root.contains(e.target))this.setState({open:false});};}
+    componentDidMount(){document.addEventListener('pointerdown',this.outside);}
+    componentWillUnmount(){document.removeEventListener('pointerdown',this.outside);}
+    toggle(){if(this.state.open){this.setState({open:false});return;}var d=/^\d{4}-\d{2}-\d{2}$/.test(this.props.value||'')?new Date(this.props.value+'T12:00:00'):new Date();this.setState({open:true,y:d.getFullYear(),m:d.getMonth()});}
+    choose(value){this.setState({open:false});var fn=this.props.onInput||this.props.onChange;if(fn)fn({target:{value:value},currentTarget:{value:value}});this.button?.focus();}
+    shift(n){var d=new Date(this.state.y,this.state.m+n,1);this.setState({y:d.getFullYear(),m:d.getMonth()});}
+    render(p,s){
+      var now=new Date(), years=[], months=['January','February','March','April','May','June','July','August','September','October','November','December'], days=[], first=new Date(s.y,s.m,1).getDay(), count=new Date(s.y,s.m+1,0).getDate();
+      for(var y=Math.max(now.getFullYear()+10,s.y);y>=Math.min(1900,s.y);y--)years.push(h('option',{value:y},y));
+      for(var i=0;i<first;i++)days.push(h('span',{}));
+      for(let day=1;day<=count;day++){let val=String(s.y).padStart(4,'0')+'-'+String(s.m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');days.push(h('button',{type:'button',class:val===p.value?'selected':'','aria-label':months[s.m]+' '+day+', '+s.y,'aria-pressed':val===p.value,onClick:()=>this.choose(val)},day));}
+      var display=p.value&&/^\d{4}-\d{2}-\d{2}$/.test(p.value)?p.value.slice(5,7)+'/'+p.value.slice(8,10)+'/'+p.value.slice(0,4):'Choose date';
+      return h('div',{class:'htt-date-picker',ref:el=>this.root=el,style:p.style,onKeyDown:e=>{if(e.key==='Escape'){this.setState({open:false});this.button?.focus();}}},
+        h('button',{type:'button',class:'htt-date-trigger',ref:el=>this.button=el,'aria-label':(p['aria-label']||'Choose date')+': '+display,'aria-expanded':s.open,'data-needs-info':p['data-needs-info'],disabled:p.disabled,onClick:()=>this.toggle()},display,h('span',{'aria-hidden':'true'},'▦')),
+        s.open&&h('div',{class:'htt-date-calendar',role:'group','aria-label':'Calendar'},
+          h('div',{class:'htt-date-nav'},h('button',{type:'button','aria-label':'Previous month',onClick:()=>this.shift(-1)},'‹'),h('select',{'aria-label':'Month',value:s.m,onChange:e=>this.setState({m:Number(e.target.value)})},months.map((m,i)=>h('option',{value:i},m))),h('select',{'aria-label':'Year',value:s.y,onChange:e=>this.setState({y:Number(e.target.value)})},years),h('button',{type:'button','aria-label':'Next month',onClick:()=>this.shift(1)},'›')),
+          h('div',{class:'htt-date-grid'},['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=>h('span',{class:'htt-date-weekday'},d)),days),
+          h('div',{class:'htt-date-footer'},h('button',{type:'button',onClick:()=>this.choose('')},'Clear'),h('button',{type:'button',onClick:()=>this.choose(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'))},'Today'))));
+    }
+  }
   function node(n, sc){
     if (typeof n === 'string'){
       if (n.indexOf('{{') < 0) return n;
@@ -38,7 +60,7 @@
       if (list && list.length) for (var i = 0; i < list.length; i++){ var s2 = Object.create(sc); s2[as] = list[i]; s2.$index = i; out2.push.apply(out2, kids(n.c, s2)); }
       return out2; }
     if (n.t === 'helmet') return null;
-    var type = n.t === 'htt-medication-entry' ? window.HTT_MedicationEntry : n.t;
+    var type = n.t === 'input' && n.a.type === 'date' ? DatePicker : n.t === 'htt-medication-entry' ? window.HTT_MedicationEntry : n.t;
     return h(type, props(n, sc), kids(n.c, sc));
   }
   window.DCLogic = function DCLogic(props){ this.props = props || {}; this.state = {}; };
