@@ -86,7 +86,7 @@
   const blank = () => ({amount: '', unit: '', frequency: '', directions: ''});
   function parse(value) {
     const original = clean(value), result = blank();
-    let text = original.replace(/\s*·\s*(?:active|completed|stopped|unknown|cancelled|on-hold|draft) order.*$/i, '');
+    let text = original.replace(/\b(tablet|capsule|puff|drop|spray|patch|packet|application|unit|scoop|lozenge)\(s\)/gi,'$1').replace(/\s*·\s*(?:active|completed|stopped|unknown|cancelled|on-hold|draft) order.*$/i, '');
     if (!text || /^(?:directions not supplied|dose not given|dose not supplied)$/i.test(text)) return result;
     if (/→|;|\b(?:then|taper|to)\b/i.test(text)) return {...result, directions: original};
     // Only explicit count-unit fractions are parsed from a source SIG. In
@@ -112,7 +112,7 @@
       if (frequencyOptions.includes(candidate) || /^every \d+ (?:hours?|days?|weeks?|months?)$/.test(candidate)
           || /^(?:once|twice|three times|four times|every \d+ [a-z]+) (?:a day )?as needed(?: for .+)?$/.test(candidate)
           || /^(?:once|twice|three times|four times) a day as needed(?: for .+)?$/.test(candidate)
-          || /^as needed(?: for .+)?$/.test(candidate)) {result.frequency = candidate;parts.shift();}
+          || /^as needed(?: for .+)?$/.test(candidate)) {result.frequency = candidate;parts.shift();if(/^as needed(?: for .+)?$/i.test(parts[0]||'')&&!/\bas needed\b/i.test(result.frequency)){result.frequency+=' '+parts.shift();}}
     }
     result.directions = parts.join(' · ');
     return result;
