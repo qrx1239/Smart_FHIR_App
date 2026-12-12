@@ -35,8 +35,37 @@ class Component extends DCLogic {
   }
   // Called by the template runtime after mounting/updating the actual DOM.
   // Identify the visible medication prompt, not the card that opened it.
-  componentDidMount() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); }
-  componentDidUpdate() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); }
+  componentDidMount() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); this.scrollSidebarSelection(); }
+  componentDidUpdate() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); this.scrollSidebarSelection(); }
+  scrollSidebarSelection() {
+    if (typeof document === 'undefined') return;
+    const state=this.state, detail=state.sDet;
+    const key=JSON.stringify([state.pid,state.sTopic,state.rTab,detail?.kind,detail?.id,!!state.revOpen,state.addForm?.open?state.addForm.topic:null]);
+    if(this.lastSidebarSelection===key)return;
+    const previous=this.lastSidebarSelection;
+    this.lastSidebarSelection=key;
+    if(!previous&&!detail)return;
+    clearTimeout(this.sidebarSelectionTimer);
+    this.sidebarSelectionTimer=setTimeout(()=>{
+      if(this.lastSidebarSelection!==key)return;
+      const pane=document.querySelector('#sidecard .sidescroll')||document.querySelector('.sidescroll');
+      if(!pane||!pane.getClientRects().length)return;
+      const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior=reduced?'auto':'smooth';
+      const review=pane.querySelector('.htt-allergy-review');
+      const detailPanel=pane.querySelector('.htt-sidebar-record-detail');
+      const target=detail?.kind==='allergy'&&review?review:detail&&detailPanel?detailPanel:null;
+      if(target){
+        const p=pane.getBoundingClientRect(), t=target.getBoundingClientRect();
+        // Keep the beginning visible for long content; center shorter content.
+        const inset=Math.max(10,(pane.clientHeight-t.height)/2);
+        const top=Math.max(0,pane.scrollTop+t.top-p.top-inset);
+        pane.scrollTo({top,behavior});
+      }else if(!this.state.editPop&&!this.state.confPop&&this.state.formFor!=='__medication_list__'){
+        pane.scrollTo({top:0,behavior});
+      }
+    },120);
+  }
   scrollToAddMedication() {
     if (typeof document === 'undefined') return;
     const visibleForm = () => Array.from(document.querySelectorAll('.htt-sidebar-med-form')).find(el => el.getClientRects().length > 0);
