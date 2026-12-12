@@ -393,3 +393,26 @@ button{font-family:inherit}
 .htt-allergy-review button.chip[aria-pressed="true"]{background:#1849A9!important;color:#fff!important;border-color:#1849A9!important;font-weight:700}
 .htt-allergy-review button.chip[aria-pressed="false"]{background:#fff;color:#344054;border:1px solid #D0D5DD}
 .htt-allergy-review button.chip:focus-visible{outline:2px solid #709bf0;outline-offset:2px}
+
+/* Keep About your records anchored at the same position when expanded. */
+@media(min-width:761px){
+  .htt-tight-header .htt-compact-header-bottom>.htt-inline-records{
+    display:grid;width:100%;grid-template-columns:minmax(0,1fr);align-items:start;gap:0;
+  }
+  .htt-tight-header .htt-inline-records>span{
+    grid-area:1/1;justify-self:end;align-self:start;margin-right:145px;max-width:calc(100% - 145px);text-align:right;
+  }
+  .htt-tight-header .htt-inline-records>.htt-record-explanation,
+  .htt-tight-header .htt-inline-records>.htt-record-explanation[open]{
+    grid-area:1/1;min-width:0;width:100%;max-width:100%;text-align:left;
+  }
+  .htt-tight-header .htt-record-explanation>summary{
+    width:max-content;max-width:100%;margin-left:auto;margin-right:0;
+  }
+  .htt-tight-header .htt-record-explanation>summary:focus-visible{outline:2px solid #709bf0;outline-offset:3px}
+}
+@media(max-width:760px){
+  .htt-tight-header .htt-compact-header-bottom>.htt-inline-records{display:flex;flex-direction:column;align-items:flex-start;width:100%}
+  .htt-tight-header .htt-inline-records>.htt-record-explanation{width:100%}
+  .htt-tight-header .htt-record-explanation>summary{width:max-content;max-width:100%;margin:0}
+}
