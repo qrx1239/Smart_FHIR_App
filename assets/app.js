@@ -46,7 +46,13 @@ class Component extends DCLogic {
     requestAnimationFrame(() => {
       if (!form.isConnected || this.lastAddMedicationForm !== form) return;
       const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      form.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'center', inline: 'nearest'});
+      const pane = form.closest('.sidescroll');
+      if (pane && pane.clientHeight > 0) {
+        const top = form.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
+        pane.scrollTo({top: Math.max(0, top - Math.max(8,(pane.clientHeight-form.offsetHeight)/2)), behavior: reduced ? 'auto' : 'smooth'});
+      } else {
+        form.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: form.offsetHeight > window.innerHeight ? 'start' : 'center', inline: 'nearest'});
+      }
     });
   }
   scrollToReviewPrompt() {
