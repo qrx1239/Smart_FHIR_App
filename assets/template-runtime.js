@@ -60,12 +60,14 @@
       if (list && list.length) for (var i = 0; i < list.length; i++){ var s2 = Object.create(sc); s2[as] = list[i]; s2.$index = i; out2.push.apply(out2, kids(n.c, s2)); }
       return out2; }
     if (n.t === 'helmet') return null;
-    var type = n.t === 'input' && n.a.type === 'date' ? DatePicker : n.t === 'htt-medication-entry' ? window.HTT_MedicationEntry : n.t;
+    // Resolve dynamic field types (such as fl.type) before selecting a control.
+    var isDate = c => c && typeof c==='object' && c.t==='input' && props(c,sc).type==='date';
+    var type = isDate(n) ? DatePicker : n.t === 'htt-medication-entry' ? window.HTT_MedicationEntry : n.t;
     // A native label must not wrap a multi-control calendar: its default
     // activation can forward a click to the trigger when a day disappears.
-    if(n.t==='label' && n.c.some(c=>typeof c==='object' && c.t==='input' && c.a.type==='date')){
+    if(n.t==='label' && n.c.some(isDate)){
       var labelText=n.c.filter(c=>typeof c==='object' && c.t==='span').map(c=>c.c.filter(x=>typeof x==='string').map(x=>interp(x,sc)).join('')).join(' ').trim();
-      var children=n.c.map(c=>typeof c==='object' && c.t==='input' && c.a.type==='date' ? node(Object.assign({},c,{a:Object.assign({},c.a,{'aria-label':c.a['aria-label']||labelText||'Choose date'})}),sc):node(c,sc));
+      var children=n.c.map(c=>isDate(c) ? node(Object.assign({},c,{a:Object.assign({},c.a,{'aria-label':c.a['aria-label']||labelText||'Choose date'})}),sc):node(c,sc));
       return h('div',props(n,sc),children);
     }
     return h(type, props(n, sc), kids(n.c, sc));
