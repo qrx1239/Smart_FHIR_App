@@ -47,7 +47,7 @@ class Component extends DCLogic {
     if(!previous&&!detail)return;
     clearTimeout(this.sidebarSelectionTimer);
     this.sidebarSelectionTimer=setTimeout(()=>{
-      if(this.lastSidebarSelection!==key)return;
+      if(this.lastSidebarSelection!==key||this.state.medReviewGuide)return;
       const pane=document.querySelector('#sidecard .sidescroll')||document.querySelector('.sidescroll');
       if(!pane||!pane.getClientRects().length)return;
       const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2149,7 +2149,7 @@ class Component extends DCLogic {
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
       sidebarMedFormOpen:P&&formFor==='__medication_list__', openSidebarMedForm:()=>this.setState({formFor:'__medication_list__',f:Object.assign({},BLANK,{addToHistory:true}),fErr:'',confPop:null,editPop:null,medReviewGuide:false}), sidebarConditionOptions:[{v:'',label:'No condition selected'},...ALL.filter(x=>!x.unassigned).map(x=>({v:x.key,label:x.name}))], sidebarStatusOptions:[{v:'',label:'Choose current status'},{v:'active',label:'I currently take it'},{v:'stopped',label:'I no longer take it'},{v:'unknown',label:'I am not sure'}], sidebarStopped:f.listStatus==='stopped', sidebarStatusMissing:!f.listStatus, sidebarStopMissing:!f.listStop, onSidebarCondition:setF('listCondition'), onSidebarStatus:setF('listStatus'), onSidebarStop:setF('listStop'),
-      medItems, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
+      medItems, showMedReviewNote: !P || !!st.medReviewGuide, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
       togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
       shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => {if(!this.state.healthLinkBusy)this.setState({ shareOpen: !this.state.shareOpen,healthLink:'',healthLinkMessage:'',healthLinkManual:false });}, shareItems, shareCount: shareItems.length,
       signedInAs: window.HTT_RECORD ? pname + ' (sandbox patient)' : P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
@@ -2291,26 +2291,27 @@ class Component extends DCLogic {
         const Y = 'background:#FFFAEB;color:#B54708;border-color:#DC6803';
         const items = [nAns ? { act: 'Answer', label: nAns + (nAns === 1 ? ' question to answer' : ' questions to answer'), style: Y, go: () => { this.setState({ revOpen: true, rTab: 'meds', sDet: null, mTab: 'meds', revFilter: 'need' }); if (narrowNow()) showTop('rcol-top'); } } : null,
           nConf ? { act: 'Review', label: nConf + (nConf === 1 ? ' medicine to confirm' : ' medicines to confirm'), style: Y, go: () => {
-            if(this.state.medReviewGuide && this.state.sTopic==='meds' && this.state.rTab==='meds' && !this.state.revOpen && !this.state.sDet){
-              clearTimeout(this._reviewHighlightTimer);
-              document.getElementById('sidecard')?.classList.remove('htt-review-highlight');
-              this.setState({medReviewGuide:false});
-              return;
-            }
             const first=curNames.find(n=>!CONF[n] || CONF[n].status==='unsure' || (CONF[n].status==='yes' && !hasCompleteDose(n)));
-            this.setState({sTopic:'meds',sDet:null,rTab:'meds',revOpen:false,mTab:'meds',medQ:'',medAll:true,confPop:null,editPop:null,medReviewGuide:true},()=>{
-              const panel=document.getElementById('sidecard');
-              if(!panel)return;
-              panel.classList.remove('htt-review-highlight');
-              void panel.offsetWidth;
-              panel.classList.add('htt-review-highlight');
-              const target=[...panel.querySelectorAll('[data-medication-name]')].find(b=>b.getAttribute('data-medication-name')===first);
-              const reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-              const behavior=reduced?'auto':'smooth';
-              if(target){target.focus({preventScroll:true});target.scrollIntoView({behavior,block:'nearest'});}
-              else panel.scrollIntoView({behavior,block:'nearest'});
-              clearTimeout(this._reviewHighlightTimer);
-              this._reviewHighlightTimer=setTimeout(()=>panel.classList.remove('htt-review-highlight'),2200);
+            clearTimeout(this.sidebarSelectionTimer);
+            this.setState({sTopic:'meds',sDet:null,rTab:'meds',revOpen:false,mTab:'meds',medQ:'',medAll:true,confPop:null,editPop:null,formFor:null,medReviewGuide:true},()=>{
+              requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                if(!this.state.medReviewGuide||this.state.sTopic!=='meds'||this.state.sDet)return;
+                const panel=document.getElementById('sidecard');
+                if(!panel)return;
+                panel.classList.remove('htt-review-highlight');
+                void panel.offsetWidth;
+                panel.classList.add('htt-review-highlight');
+                const banner=panel.querySelector('.htt-review-note-active');
+                const target=[...panel.querySelectorAll('[data-medication-name]')].find(b=>b.getAttribute('data-medication-name')===first);
+                const reduced=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                const behavior=reduced?'auto':'smooth';
+                // Bring the review banner and the beginning of the medication list into view.
+                if(banner)banner.scrollIntoView({behavior,block:'center',inline:'nearest'});
+                else if(target)target.scrollIntoView({behavior,block:'center',inline:'nearest'});
+                else panel.scrollIntoView({behavior,block:'center',inline:'nearest'});
+                clearTimeout(this._reviewHighlightTimer);
+                this._reviewHighlightTimer=setTimeout(()=>panel.classList.remove('htt-review-highlight'),2200);
+              }));
             });
           } } : null,
           nExp ? { act: 'Sign in', label: nExp + (nExp === 1 ? ' record source to reconnect' : ' record sources to reconnect'), style: Y, go: goTopic('sources') } : null].filter(Boolean);
