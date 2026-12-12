@@ -48,9 +48,29 @@ class Component extends DCLogic {
       if(!panel)return;
       const banner=panel.querySelector('.htt-review-note-active');
       const pane=panel.querySelector('.sidescroll');
-      if(pane)pane.scrollTop=0;
-      const target=banner||pane||panel;
-      target.scrollIntoView({behavior:'auto',block:'center',inline:'nearest'});
+      const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior=reduced?'auto':'smooth';
+      const column=document.getElementById('rcol-top');
+      if(pane&&banner){
+        // Scroll the actual inner list to put the guide at its visible top,
+        // leaving the medication cards immediately below it.
+        const offset=banner.getBoundingClientRect().top-pane.getBoundingClientRect().top+pane.scrollTop;
+        pane.scrollTop=Math.max(0,offset-12);
+      }
+      if(column){
+        // The desktop column is sticky: scrolling its child into view alone
+        // can be a no-op. Explicitly move the page to its normal-flow position.
+        const sticky=window.getComputedStyle(column).position==='sticky';
+        if(sticky){
+          const prior=column.style.position;
+          column.style.position='relative';
+          const pageTop=column.getBoundingClientRect().top+window.scrollY;
+          column.style.position=prior;
+          window.scrollTo({top:Math.max(0,pageTop-12),behavior});
+        }else{
+          (banner||pane||column).scrollIntoView({behavior,block:'center',inline:'nearest'});
+        }
+      }else (banner||pane||panel).scrollIntoView({behavior,block:'center',inline:'nearest'});
       panel.classList.add('htt-review-highlight');
       clearTimeout(this._reviewHighlightTimer);
       this._reviewHighlightTimer=setTimeout(()=>panel.classList.remove('htt-review-highlight'),2200);
@@ -2168,7 +2188,7 @@ class Component extends DCLogic {
       showTabs, showRTabs, showMedList: medTab, showDetails: !medTab, tabMedsSel: String(medTab), tabDetSel: String(!medTab), tabMedsStyle: medTab ? tabSel : tabOff, tabDetStyle: !medTab ? tabSel : tabOff,
       tabMeds: () => this.setState({ rTab: 'meds' }), tabDet: () => this.setState({ rTab: 'details' }),
       sidebarMedFormOpen:P&&formFor==='__medication_list__', openSidebarMedForm:()=>this.setState({formFor:'__medication_list__',f:Object.assign({},BLANK,{addToHistory:true}),fErr:'',confPop:null,editPop:null,medReviewGuide:false}), sidebarConditionOptions:[{v:'',label:'No condition selected'},...ALL.filter(x=>!x.unassigned).map(x=>({v:x.key,label:x.name}))], sidebarStatusOptions:[{v:'',label:'Choose current status'},{v:'active',label:'I currently take it'},{v:'stopped',label:'I no longer take it'},{v:'unknown',label:'I am not sure'}], sidebarStopped:f.listStatus==='stopped', sidebarStatusMissing:!f.listStatus, sidebarStopMissing:!f.listStop, onSidebarCondition:setF('listCondition'), onSidebarStatus:setF('listStatus'), onSidebarStop:setF('listStop'),
-      medItems, showMedReviewNote: !P || !!st.medReviewGuide, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medicine below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
+      medItems, showMedReviewNote: !P || !!st.medReviewGuide, medReviewNoteClass: P && st.medReviewGuide ? 'htt-med-review-note htt-review-note-active' : 'htt-med-review-note', medListNote: P && st.medReviewGuide ? 'Select a medication below to confirm how you take it.' : T('All medications across every condition (not affected by timeline filters). Select a medication to review its source information or reconcile use when needed.', 'Select a medicine to review how you take it.'),
       togglePast: () => this.setState({ showPast: !this.state.showPast }), pastStr: String(st.showPast), pastLabel: window.HTT_RECORD ? (st.showPast ? '▾ Hide treatment and medication history' : '▸ Show treatment and medication history (' + pastNames.length + ')') : (st.showPast ? '▾ Hide past medications' : '▸ Show past medications (' + pastNames.length + ')'),
       shareOpen: st.shareOpen, shareOpenStr: String(st.shareOpen), toggleShare: () => {if(!this.state.healthLinkBusy)this.setState({ shareOpen: !this.state.shareOpen,healthLink:'',healthLinkMessage:'',healthLinkManual:false });}, shareItems, shareCount: shareItems.length,
       signedInAs: window.HTT_RECORD ? pname + ' (sandbox patient)' : P ? pname : byLabel, signOutNote: false, signOut: () => window.HTT_SIGN_OUT(),
