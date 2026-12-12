@@ -355,3 +355,20 @@ button{font-family:inherit}
 
 .htt-sidebar-add-med{width:100%;min-height:42px;border:1px solid #A9C3E2;background:#E8F1FC;color:#1849A9;border-radius:8px;font:inherit;font-weight:700;cursor:pointer;padding:8px}.htt-sidebar-med-form{margin:0;padding:10px;gap:10px}.htt-sidebar-med-form .htt-med-entry-grid{grid-template-columns:1fr}.htt-sidebar-med-form .fld select{min-height:36px}.htt-patient-med-label{font-size:11px;color:#6941C6;font-weight:600}.htt-sidebar-add-med:focus-visible{outline:2px solid #1849A9;outline-offset:2px}
 
+
+/* Compact patient sidebar medication entry, with visible save controls. */
+.htt-sidebar-med-form{padding:8px;gap:6px;position:relative}
+.htt-sidebar-med-form .htt-contribution-header{padding:5px 8px}
+.htt-sidebar-med-form .htt-structured-contribution,.htt-sidebar-med-form .medication-entry,.htt-sidebar-med-form .htt-med-entry-grid{gap:5px}
+.htt-sidebar-med-form .medication-entry-fields{gap:5px 8px}
+.htt-sidebar-med-form .fld{font-size:12px;gap:2px;line-height:1.2}
+.htt-sidebar-med-form .fld input,.htt-sidebar-med-form .fld select,.htt-sidebar-med-form .fld textarea{min-height:30px;padding:4px 7px;font-size:14px}
+.htt-sidebar-med-form .medication-search-status{margin:0;font-size:11px;line-height:1.2;min-height:0}
+.htt-sidebar-med-form .htt-med-entry-checks{gap:4px 10px}
+.htt-sidebar-med-form .htt-contribution-checkbox{font-size:12px;gap:4px;line-height:1.2}
+.htt-sidebar-med-form .htt-contribution-checkbox input{width:15px;height:15px;min-height:15px;flex:0 0 15px}
+.htt-sidebar-med-form .htt-sidebar-optional-note{font-size:12px;color:#344054}
+.htt-sidebar-med-form .htt-sidebar-optional-note summary{cursor:pointer;font-weight:600;padding:3px 0}
+.htt-sidebar-med-form .htt-contribution-notice{font-size:11px;line-height:1.25;padding:4px 6px}
+.htt-sidebar-med-form .htt-sidebar-med-actions{position:sticky;bottom:0;background:white;z-index:3;padding:5px 0;box-shadow:0 -3px 6px #fff}
+.htt-sidebar-med-form .htt-sidebar-med-actions button{padding:6px 10px;min-height:32px}
