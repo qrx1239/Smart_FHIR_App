@@ -2077,7 +2077,19 @@ class Component extends DCLogic {
       isDemo: !window.HTT_RECORD, hasFHIRRecord: !!window.HTT_RECORD, retrievedLabel: window.HTT_RECORD?.retrievedAt ? 'Records retrieved: '+new Date(window.HTT_RECORD.retrievedAt).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'}) : '', recordAvailability: window.HTT_RECORD?.availabilityMessages || [], recordBrief: window.HTT_RECORD ? (window.HTT_RECORD.unavailable?.length ? 'Some records unavailable · ' : '')+'Sandbox records · Review with your care team. Sharing is a prototype.' : 'Fictional sample records for demonstration.', recordNotice: window.HTT_RECORD ? (window.HTT_RECORD.unavailable?.length ? 'Some record sections are unavailable; see Record availability. ' : '') + 'Sandbox records · Medication bars estimate supply from recorded fills; markers without days’ supply show recorded dates only. Neither confirms use. Reviews and edits stay in this session; they are not sent to the EHR or care team. Sharing is a prototype.' : 'Sample preview · Fictional patients. Reviews, edits, connections, and sharing are demonstration features.',
       recordFooter: window.HTT_RECORD ? 'Read-only FHIR sandbox connection. Only retrieved records are shown. Missing data is not proof that an event did not happen.' : 'Fictional sample records for a classroom demonstration.',
       sTopic: topic, topicOpts: TOPICS.map(([v, label]) => ({ v, label, sel: v === topic })), topicOptsInfo: TOPICS.filter((t) => TOPIC_INFO.indexOf(t[0]) >= 0).map(([v, label]) => ({ v, label, sel: v === topic })), topicOptsTools: TOPICS.filter((t) => TOPIC_INFO.indexOf(t[0]) < 0).map(([v, label]) => ({ v, label, sel: v === topic })), optInfoLabel: T('Health information', 'Your health information'), topicLabel: backTo,
-      onTopic: (e) => this.setState({ medReviewGuide:false, sTopic: e.target.value, sDet: null, rTab: 'meds', revOpen: false, changed: e.target.value === 'changed', revFilter: e.target.value === 'done' ? 'done' : this.state.revFilter }),
+      onTopic: (e) => {
+        const selected=e.target.value;
+        this.setState({ medReviewGuide:false, sTopic:selected, sDet:null, rTab:'meds', revOpen:false, changed:selected==='changed', revFilter:selected==='done'?'done':this.state.revFilter },()=>{
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            if(this.state.sTopic!==selected||this.state.sDet)return;
+            const pane=document.querySelector('#sidecard .sidescroll');
+            if(!pane)return;
+            const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            pane.scrollTop=0;
+            pane.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center',inline:'nearest'});
+          }));
+        });
+      },
       tBg: '#1570EF', tLine: '#1570EF', tColor: '#1849A9', tBorder: '#EAECF0',
       vReview: inRev || (inList && topic === 'done'), revBack: inRev, vDetails: inDet, vSDet: inSD, vMeds: inList && topic === 'meds', vChanged: inList && topic === 'changed', vGeneric: inList && topic !== 'meds' && topic !== 'changed' && topic !== 'done' && topic !== 'sources' && !DATED, vSources: inList && topic === 'sources', vDated: inList && DATED, dGroups, dEmpty: dGroups.length === 0,
       tItems, tEmpty: tItems.length === 0, tHasNote: !!tNotes[topic] && (DATED ? dGroups.length > 0 : tItems.length > 0), tNote: tNotes[topic] || '',
