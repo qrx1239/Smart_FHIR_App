@@ -35,8 +35,20 @@ class Component extends DCLogic {
   }
   // Called by the template runtime after mounting/updating the actual DOM.
   // Identify the visible medication prompt, not the card that opened it.
-  componentDidMount() { this.scrollToReviewPrompt(); }
-  componentDidUpdate() { this.scrollToReviewPrompt(); }
+  componentDidMount() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); }
+  componentDidUpdate() { this.scrollToReviewPrompt(); this.scrollToAddMedication(); }
+  scrollToAddMedication() {
+    if (typeof document === 'undefined') return;
+    const form = Array.from(document.querySelectorAll('.htt-sidebar-med-form')).find(el => el.getClientRects().length > 0);
+    if (!form) { this.lastAddMedicationForm = null; return; }
+    if (this.lastAddMedicationForm === form) return;
+    this.lastAddMedicationForm = form;
+    requestAnimationFrame(() => {
+      if (!form.isConnected || this.lastAddMedicationForm !== form) return;
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      form.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'center', inline: 'nearest'});
+    });
+  }
   scrollToReviewPrompt() {
     if (typeof document === 'undefined') return;
     const visible = kind => Array.from(document.querySelectorAll('[data-med-review="'+kind+'"]')).find(el=>el.getClientRects().length>0);
@@ -2185,7 +2197,7 @@ class Component extends DCLogic {
       contributionFrequencies:['','Once daily','Twice daily','Three times daily','Four times daily','Every 4 hours','Every 6 hours','Every 8 hours','Every 12 hours','Once weekly','Every other day','At bedtime','Every morning','With meals','Other'].map(v=>({v,label:v||'Select frequency'})),
       onContributionStrength:setF('strength'), onContributionQty:setF('qty'), onContributionUnit:setF('unit'), onContributionCustomUnit:setF('customUnit'), onContributionFrequency:setF('frequency'), onContributionCustomFrequency:setF('customFrequency'), onContributionPrn:setF('prn',true), onContributionUnknown:setF('unknownInstructions',true),
       contributionDoseSuggestions: ['Once daily','Twice daily','Three times daily','Four times daily','Once weekly','Every other day','As needed','At bedtime','Every morning','With meals'],
-      contributionNoteOptions: (({'Missing medicine':['Over-the-counter medicine','Prescribed by another doctor','Started recently'],'Samples':['Received samples from my doctor','Not filled at a pharmacy'],'Outside care':['Seen outside my usual health system','Results not available yet'],'Symptom':['Comes and goes','Getting worse','Getting better','Started after a medicine change'],'Why I stopped':['Discussed with my doctor','Have not discussed with my doctor yet']})[f.kind] || []).map(label=>({label,pick:()=>this.setState({f:Object.assign({},this.state.f,{note:[this.state.f.note,label].filter(Boolean).join('. ')})})})),
+      contributionNoteOptions: (({'Missing medicine':[],'Samples':['Received samples from my doctor','Not filled at a pharmacy'],'Outside care':['Seen outside my usual health system','Results not available yet'],'Symptom':['Comes and goes','Getting worse','Getting better','Started after a medicine change'],'Why I stopped':['Discussed with my doctor','Have not discussed with my doctor yet']})[f.kind] || []).map(label=>({label,pick:()=>this.setState({f:Object.assign({},this.state.f,{note:[this.state.f.note,label].filter(Boolean).join('. ')})})})),
       contributionCategories: [
         ['Missing medicine','Missing medication','medicine','💊'],
         ['Samples','Doctor samples','samples','🎁'],
