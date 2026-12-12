@@ -1495,6 +1495,8 @@ class Component extends DCLogic {
       const details = medicineDetails(F);
       if (isMed && details.error) { this.setState({fErr:details.error}); return; }
       const reportedDose = details.dose;
+      const completePatientEntry = isMed && sidebarEntry && (F.listStatus==='stopped' || (F.listStatus==='active' && !F.unknownInstructions && !window.HTT_DOSE_ENTRY.validate(Object.assign({},details.dosage,{status:'active'}))));
+      const patientEntry = completePatientEntry ? {dose:window.HTT_DOSE_ENTRY.format(details.dosage),dosage:details.dosage,status:F.listStatus,start:F.start,stop:F.listStatus==='stopped'?F.listStop:'',by:pname,when} : null;
 
       let newAdded = added, newReports = reports, ref, title;
       if (isMed) { newAdded = added.concat([{ id, sec: targetCondition, link: '', name: F.name.trim(), dose: reportedDose, dosage:details.dosage, strength:F.strength.trim(), medicationCoding:F.medicationCoding, source: F.kind === 'Samples' ? 'Samples' : sidebarEntry ? 'Patient-reported medication' : 'Patient says they take it', start: F.start, stop: sidebarEntry&&F.listStatus==='stopped'?F.listStop:'', ...(sidebarEntry?{listStatus:F.listStatus}:{}), off: false, note: F.note.trim(), by: 'Patient', at: when, approx: !!F.approx, addToHistory: sidebarEntry||!!F.addToHistory }]); ref = 'med:' + F.name.trim(); title = 'Patient added a medicine: ' + F.name.trim(); }
@@ -1502,9 +1504,11 @@ class Component extends DCLogic {
         newReports = reports.concat([{ id, sec: secKey, at, kind: F.kind, text, approx: !!F.approx, when, rm: id }]); ref = F.kind === 'Why I stopped' ? 'med:' + F.stopMed : 'rep:' + id; title = 'Patient added: ' + F.kind.toLowerCase(); }
       const h = { who: 'Patient', when, act: 'comment', text: F.kind + ': ' + (F.name.trim() || F.stopMed) + (F.note.trim() ? ' · ' + F.note.trim() : '') + (F.approx ? ' (date approximate)' : '') };
       const existing = reviews.find((r) => r.ref === ref && r.status !== 'done');
-      const list = existing ? reviews.map((r) => (r === existing ? Object.assign({}, r, { pComment: (F.name.trim() + ' ' + F.note.trim()).trim(), history: r.history.concat([h]) }) : r))
+      let list = existing ? reviews.map((r) => (r === existing ? Object.assign({}, r, { pComment: (F.name.trim() + ' ' + F.note.trim()).trim(), history: r.history.concat([h]) }) : r))
         : reviews.concat([{ id: 'rv' + id, ref, title, ptitle: 'You added: ' + F.kind.toLowerCase(), conds: targetCondition?[targetCondition]:[], source: 'Patient report', status: 'open', pChoice: '', pComment: (F.name.trim() + ' ' + F.note.trim()).trim(), history: [h] }]);
-      this.setState({ added: setPid('added', newAdded), reports: setPid('reports', newReports), rev: setPid('rev', list), formFor: null, picked: id, ...(sidebarEntry?{showPast:F.listStatus!=='active'||st.showPast,medQ:'',sTopic:'meds',rTab:'meds',sDet:null}: {}) });
+      if(completePatientEntry) list=list.map(r=>r.ref===ref && r.status!=='done'?Object.assign({},r,{status:'done',history:r.history.concat([{who:'Patient',when,act:'review',text:'Patient entered and confirmed medication information in this app.',outcome:'Patient confirmed in this app only'}])}):r);
+      const confirmationPatch=patientEntry?{pedit:setPid('pedit',Object.assign({},this.state.pedit[pid],{[F.name.trim()]:patientEntry})),conf:setPid('conf',Object.assign({},this.state.conf[pid],{[F.name.trim()]:{status:F.listStatus==='active'?'yes':'no',by:pname,when,via:'tap'}}))}:{};
+      this.setState({ ...confirmationPatch, added: setPid('added', newAdded), reports: setPid('reports', newReports), rev: setPid('rev', list), formFor: null, picked: id, ...(sidebarEntry?{showPast:F.listStatus!=='active'||st.showPast,medQ:'',sTopic:'meds',rTab:'meds',sDet:null}: {}) });
     };
     const saveCond = () => {
       const F = this.state.f; if (!F.name.trim()) { this.setState({ fErr: 'Add the condition name.' }); return; }
